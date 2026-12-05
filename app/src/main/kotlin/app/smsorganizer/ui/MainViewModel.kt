@@ -13,6 +13,8 @@ import app.smsorganizer.ai.AiReviewWorker
 import app.smsorganizer.ai.DeviceCheck
 import app.smsorganizer.ai.DeviceInfo
 import app.smsorganizer.ai.LiteRtLmProvider
+import app.smsorganizer.ai.releaseModelSafely
+import app.smsorganizer.CrashLog
 import app.smsorganizer.data.*
 import app.smsorganizer.domain.*
 import app.smsorganizer.sms.DefaultSmsRole
@@ -364,27 +366,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun importAgain() = viewModelScope.launch { app.settings.update { copy(historyImported = false, sentImported = false) }; refreshAccess() }
 
     // ---------- AI manager ----------
+    /** Runs a settings-changing action; a failure is written to the crash log and shown as a note instead of closing the app. */
+    private fun safe(what: String, onFail: () -> Unit = {}, block: suspend () -> Unit) = viewModelScope.launch {
+        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) {
+            CrashLog.write(getApplication(), what, e); onFail(); note.value = "$what failed: ${e.message ?: e::class.java.simpleName}"
+        }
+    }
+    val lastCrash = MutableStateFlow<String?>(CrashLog.read(app))
+    fun clearCrash() { CrashLog.clear(app); lastCrash.value = null }
     val aiBusy = MutableStateFlow(false)
     val aiMessage = MutableStateFlow<String?>(null)
     val device: DeviceInfo by lazy { DeviceCheck.read(getApplication()) }
 
     /** Chooses how hard the AI manager and the app may work. Very lite stops all background AI immediately. */
-    fun setPerfMode(m: PerfMode) = viewModelScope.launch {
+    fun setPerfMode(m: PerfMode) = safe("Changing the AI mode") {
         val prof = Perf.profile(m)
         app.settings.update { copy(perfMode = m, perfChosen = true, aiIdleOnly = prof.idleByDefault, aiChargingOnly = false) }
         if (!prof.backgroundReview) {
             AiReviewWorker.cancelAll(getApplication())
-            if (!prof.modelAllowed) LiteRtLmProvider.release()
+            if (!prof.modelAllowed) releaseModelSafely()
         } else if (dao.aiQueueSize() > 0) AiReviewWorker.enqueue(getApplication(), settings.value.copy(perfMode = m))
     }
 
-    fun setAiSchedule(idleOnly: Boolean, chargingOnly: Boolean) = viewModelScope.launch {
+    fun setAiSchedule(idleOnly: Boolean, chargingOnly: Boolean) = safe("Changing the AI schedule") {
         app.settings.update { copy(aiIdleOnly = idleOnly, aiChargingOnly = chargingOnly) }
         AiReviewWorker.cancelAll(getApplication())
         if (dao.aiQueueSize() > 0) AiReviewWorker.enqueue(getApplication(), settings.value.copy(aiIdleOnly = idleOnly, aiChargingOnly = chargingOnly))
     }
 
-    fun runAiReview() = viewModelScope.launch {
+    fun runAiReview() = safe("AI review", onFail = { aiBusy.value = false }) {
         aiBusy.value = true
         val r = withContext(Dispatchers.Default) { AiAgent(app).runReview(manual = true) }
         aiMessage.value = when {
@@ -397,7 +407,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         aiBusy.value = false
     }
-    fun testAi() = viewModelScope.launch { aiBusy.value = true; aiMessage.value = withContext(Dispatchers.Default) { AiAgent(app).testProvider() }; aiBusy.value = false }
+    fun testAi() = safe("Engine test", onFail = { aiBusy.value = false }) { aiBusy.value = true; aiMessage.value = withContext(Dispatchers.Default) { AiAgent(app).testProvider() }; aiBusy.value = false }
     fun approveProposal(p: ProposalEntity, to: String? = null) = viewModelScope.launch { app.repo.approve(p, to); note.value = "Approved." }
     fun rejectProposal(p: ProposalEntity) = viewModelScope.launch { app.repo.reject(p) }
     fun approveAllProposals() = viewModelScope.launch { proposals.value.forEach { app.repo.approve(it) }; note.value = "All approved." }
@@ -421,7 +431,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         aiBusy.value = false
     }
     fun removeModel() = viewModelScope.launch(Dispatchers.IO) {
-        LiteRtLmProvider.release()
+        releaseModelSafely()
         LiteRtLmProvider.modelFile(getApplication()).delete()
         app.settings.update { copy(aiModelPath = "", aiProvider = if (aiProvider == "ondevice") "bundled" else aiProvider) }
     }

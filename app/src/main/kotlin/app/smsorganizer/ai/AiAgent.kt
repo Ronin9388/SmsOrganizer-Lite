@@ -77,7 +77,7 @@ class AiAgent(private val app: App) {
                     if (prof.pauseMs > 0) delay(prof.pauseMs)              // never pin the CPU
                 }
             } finally {
-                if (prof.releaseModelAfterRun) LiteRtLmProvider.release()  // give a slow phone its memory back
+                if (prof.releaseModelAfterRun) releaseModelSafely()  // give a slow phone its memory back
             }
             return ReviewSummary(reviewed, proposals, applied, skipped, remaining = db.messages().aiQueueSize())
         } finally { runLock.unlock() }
@@ -106,7 +106,7 @@ class AiAgent(private val app: App) {
             log(provider, user, raw, true)
             AiProtocol.parse(raw, cats)?.let { "Works. It answered: ${it.categoryId ?: it.newCategoryName} (${(it.confidence * 100).toInt()}%)" } ?: "Reached the model but the answer wasn't valid JSON. Try a more capable model."
         } catch (e: Exception) { log(provider, user, e.message.orEmpty(), false); "Failed: ${e.message}" }
-        finally { if (Perf.profile(s.perfMode).releaseModelAfterRun) LiteRtLmProvider.release() }
+        finally { if (Perf.profile(s.perfMode).releaseModelAfterRun) releaseModelSafely() }
     }
 
     private suspend fun log(p: AiProvider, sent: String, received: String, ok: Boolean) {

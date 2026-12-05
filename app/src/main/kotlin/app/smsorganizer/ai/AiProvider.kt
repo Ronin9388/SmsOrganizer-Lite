@@ -15,6 +15,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Frees the on-device model. Never throws: a missing native library must not take the app down. */
+suspend fun releaseModelSafely() { try { LiteRtLmProvider.release() } catch (_: Throwable) {} }
+
 class AiHttpException(val code: Int, message: String) : Exception("HTTP $code: $message")
 
 /**

@@ -23,6 +23,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         db = AppDb.build(this)
         settings = SettingsStore(this)
         contacts = ContactsLookup(this)

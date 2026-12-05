@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.work.*
 import app.smsorganizer.App
+import app.smsorganizer.CrashLog
 import app.smsorganizer.data.AppSettings
 import app.smsorganizer.domain.Perf
 import kotlinx.coroutines.flow.first
@@ -18,6 +19,13 @@ import java.util.concurrent.TimeUnit
 class AiReviewWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as App
+        return try { doReview(app) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) {
+            app.let { CrashLog.write(it, "AI background run", e) }
+            Result.success()   // log it and sleep; never loop on a failing run
+        }
+    }
+
+    private suspend fun doReview(app: App): Result {
         val s = app.settings.flow.first()
         val r = AiAgent(app).runReview()
         return when {

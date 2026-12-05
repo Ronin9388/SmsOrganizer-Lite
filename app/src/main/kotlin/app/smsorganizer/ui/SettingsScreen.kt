@@ -160,6 +160,23 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 note?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             }
 
+            Group("Diagnostics", "If the app closed by itself, the reason is here") {
+                val crash by vm.lastCrash.collectAsStateWithLifecycle()
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                if (crash == null) Text("No crash recorded.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else {
+                    Text(crash.orEmpty().take(1200), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        OutlinedButton(onClick = {
+                            (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                .setPrimaryClip(android.content.ClipData.newPlainText("crash", crash.orEmpty()))
+                            vm.note.value = "Copied."
+                        }) { Text("Copy report") }
+                        OutlinedButton(onClick = { vm.clearCrash() }) { Text("Clear") }
+                    }
+                }
+            }
+
             Group("Permissions & privacy", "What this app can access") {
                 Text(if (BuildConfig.REMOTE_AI) "This build has internet access only for AI providers you configure and switch on. Messages are never sent anywhere else." else "This build has no internet permission. Messages, rules and AI memory never leave your device.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
