@@ -64,7 +64,6 @@ fun formatTime(ts: Long, use24h: Boolean = true): String {
 /** Copies a code flagged as sensitive and clears it again after [clearSec] seconds (0 = keep it). */
 fun copySensitive(ctx: Context, text: String, clearSec: Int = 30) = Clip.copyCode(ctx, text, clearSec)
 
-@Composable
 /** A rainbow slider: pick a colour like you see it. "Default" goes back to the theme's own colour. */
 @Composable
 fun HueRow(title: String, hue: Int, onChange: (Int) -> Unit) {
