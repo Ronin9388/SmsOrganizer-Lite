@@ -185,7 +185,7 @@ private fun RuleEditor(initial: Rule, vm: MainViewModel, onDismiss: () -> Unit) 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchField.entries.forEach { f -> FilterChip(r.field == f, { r = r.copy(field = f) }, { Text(if (f == MatchField.SENDER) "Sender number" else "Message text") }) } }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchType.entries.forEach { t -> FilterChip(r.type == t, { r = r.copy(type = t) }, { Text(typeLabel(t)) }) } }
                 OutlinedTextField(r.pattern, { r = r.copy(pattern = it) }, label = { Text(if (r.type == MatchType.KEYWORDS) "Keywords, separated by commas" else "Pattern") },
-                    supportingText = { Text(hintFor(r)) }, singleLine = r.type != MatchType.KEYWORDS, isError = regexError != null, supportingText = { regexError?.let { Text(it) } })
+                    supportingText = { Text(regexError ?: hintFor(r)) }, singleLine = r.type != MatchType.KEYWORDS, isError = regexError != null)
                 OutlinedTextField(sample, { sample = it }, label = { Text("Test text (optional)") }, singleLine = true,
                     supportingText = { if (sample.isNotEmpty() && canSave) Text(if (RuleEngine(emptyList()).matches(r, sample, sample)) "Matches" else "Doesn't match") })
                 Text("Put matches in", style = MaterialTheme.typography.labelLarge)
