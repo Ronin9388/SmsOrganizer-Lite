@@ -213,4 +213,64 @@ class DomainTest {
         assertEquals(PerfMode.HEAVY, Perf.recommend(12_000, 8, false, 34))
         assertFalse(Perf.profile(PerfMode.VERY_LITE).modelAllowed)
     }
+
+    // ---- number rules, Persian text, learning ----
+    private fun senderRule(t: MatchType, pat: String, cat: String, id: Long = 40) =
+        Rule(id = id, name = "n", field = MatchField.SENDER, type = t, pattern = pat, categoryId = cat, priority = 99)
+
+    @Test fun numbersStartingWithAreMatched() {
+        val r = senderRule(MatchType.STARTS_WITH, "0912", Cats.BILLS)
+        assertEquals(Cats.BILLS, pipe(extra = listOf(r)).decide("+989121234567", "hi there").categoryId)
+        assertEquals(Cats.BILLS, pipe(extra = listOf(r)).decide("09121234567", "hi there").categoryId)
+        assertEquals(Cats.PERSONAL, pipe(extra = listOf(r)).decide("+989351234567", "hi there").categoryId)
+    }
+
+    @Test fun numbersContainingAndEndingWith() {
+        val c = senderRule(MatchType.CONTAINS, "0000", Cats.FINANCE, 41)
+        assertEquals(Cats.FINANCE, pipe(extra = listOf(c)).decide("+9821000012", "hello").categoryId)
+        val e = senderRule(MatchType.ENDS_WITH, "99", Cats.BILLS, 42)
+        assertEquals(Cats.BILLS, pipe(extra = listOf(e)).decide("5000199", "hello").categoryId)
+        assertEquals(Cats.PERSONAL, pipe(extra = listOf(e)).decide("5000198", "hello").categoryId)
+    }
+
+    @Test fun persianDigitsAndSpellingVariantsMatch() {
+        val c = senderRule(MatchType.CONTAINS, "\u06F0\u06F0\u06F0\u06F0", Cats.FINANCE, 43)   // Persian 0000
+        assertEquals(Cats.FINANCE, pipe(extra = listOf(c)).decide("+9821000012", "hello").categoryId)
+        val k = Rule(id = 44, name = "k", field = MatchField.BODY, type = MatchType.KEYWORDS, pattern = "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0634\u0645\u0627", categoryId = Cats.BILLS, priority = 120)
+        // message spelled with a hamza and an Arabic ya still matches
+        assertEquals(Cats.BILLS, pipe(extra = listOf(k)).decide("SHOP", "\u06A9\u062F \u062A\u0623\u064A\u064A\u062F \u0634\u0645\u0627: 4821").categoryId)
+    }
+
+    @Test fun persianVerificationCodeGoesToOtps() {
+        val d = pipe().decide("3000123", "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0634\u0645\u0627: 48213")
+        assertEquals(Cats.OTP, d.categoryId); assertEquals("48213", d.extracted.otp)
+    }
+
+    @Test fun learnsFromWhatTheUserDid() {
+        val b = LearnedModel.Builder()
+        listOf("Your parcel 123 is out for delivery today", "Parcel delivery update: arriving today", "Delivery scheduled for your parcel").forEach { b.add("POSTCO", it, Cats.BILLS) }
+        listOf("Happy birthday! see you tonight", "Dinner tonight at eight?", "Call me tonight when free").forEach { b.add("+989121111111", it, Cats.PERSONAL) }
+        val m = b.build()
+        assertEquals(Cats.BILLS, m.predict("POSTCO", "Your parcel is arriving for delivery")?.categoryId)
+        assertEquals(null, LearnedModel.empty().predict("POSTCO", "anything"))
+    }
+
+    @Test fun learnedRoutingNeedsConfidenceAndIsSwitchable() {
+        val b = LearnedModel.Builder()
+        repeat(6) { b.add("POSTCO", "Your parcel $it is out for delivery today", Cats.BILLS) }
+        repeat(6) { b.add("+989121111111", "dinner tonight see you later $it", Cats.PERSONAL) }
+        val m = b.build()
+        val p = Pipeline(RuleEngine(emptyList()), DefaultCategories.all(), PeopleIndex(emptyList()), BundledClassifier(), PipelineConfig(), { false }, { false }, learner = { s, t -> m.predict(s, t) })
+        val d = p.decide("POSTCO", "Your parcel is out for delivery today")
+        assertEquals(Cats.BILLS, d.categoryId); assertEquals(Source.LEARNED, d.source)
+        val off = Pipeline(RuleEngine(emptyList()), DefaultCategories.all(), PeopleIndex(emptyList()), BundledClassifier(), PipelineConfig(learnAuto = false), { false }, { false }, learner = { s, t -> m.predict(s, t) })
+        assertEquals(Source.DEFAULT, off.decide("POSTCO", "Your parcel is out for delivery today").source)
+    }
+
+    @Test fun peopleHaveTheirOwnListSeparateFromPersonal() {
+        val cats = DefaultCategories.all()
+        assertTrue(cats.any { it.id == Cats.PEOPLE } && cats.any { it.id == Cats.PERSONAL })
+        val d = Pipeline(RuleEngine(emptyList()), cats, PeopleIndex(listOf(Person(id = 1, name = "Ali", numbers = listOf("+989121234567")))), null, PipelineConfig(), { false }, { false }).decide("+989121234567", "hello")
+        assertEquals(Cats.PEOPLE, d.categoryId)
+    }
 }

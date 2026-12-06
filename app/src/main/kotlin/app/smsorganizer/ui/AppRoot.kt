@@ -13,12 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.smsorganizer.data.Look
 import app.smsorganizer.domain.Section
 import app.smsorganizer.domain.Senders
 
-private enum class Dest(val label: String, val icon: ImageVector, val section: Section?) {
+internal enum class Dest(val label: String, val icon: ImageVector, val section: Section?) {
     Inbox("Inbox", Icons.Outlined.Inbox, null),
     People("People", Icons.Outlined.People, Section.PEOPLE),
     Sorting("Sorting", Icons.Outlined.Tune, Section.SORTING),
@@ -34,7 +35,7 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
     val compose by vm.composeOpen.collectAsStateWithLifecycle()
     val otp by vm.otpCurrent.collectAsStateWithLifecycle()
     val otpList by vm.otpList.collectAsStateWithLifecycle()
-    var dest by rememberSaveable { mutableStateOf(Dest.Inbox) }
+    var dest by vm.destState
 
     Surface(color = MaterialTheme.colorScheme.background) {
         // Until the saved settings are read, show nothing. Showing the first-steps page here was the "it goes back to first steps" bug.
@@ -48,8 +49,14 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
                 bottomBar = {
                     NavigationBar(containerColor = if (s.look == Look.IOS) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.primaryContainer) {
                         Dest.entries.forEach { d ->
-                            NavigationBarItem(selected = dest == d, onClick = { dest = d }, icon = { Icon(d.icon, d.label) }, label = { Text(d.label) },
-                                colors = if (s.look == Look.IOS) NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent) else NavigationBarItemDefaults.colors())
+                            val sel = dest == d
+                            NavigationBarItem(selected = sel, onClick = { dest = d }, icon = { Icon(d.icon, d.label) },
+                                label = { Text(d.label, maxLines = 1, softWrap = false, fontSize = 11.sp, fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal) },
+                                alwaysShowLabel = true,
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary, indicatorColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant))
                         }
                     }
                 },

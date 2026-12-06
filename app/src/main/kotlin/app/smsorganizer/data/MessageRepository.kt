@@ -43,6 +43,9 @@ class MessageRepository(
         } else if (st.defaultsVersion < DEFAULTS_VERSION) {
             // v2: the "bank" -> Finance rule. Added once, never re-added if you delete or edit it.
             if (db.rules().all().none { it.name == DefaultRules.BANK_RULE_NAME }) db.rules().insert(DefaultRules.bankRule().toEntity())
+            // v3: the separate People list and the Persian "verification code" rule. Added once; yours to edit or delete afterwards.
+            db.categories().insertIfMissing(listOf(DefaultCategories.peopleCategory().toEntity()))
+            if (db.rules().all().none { it.name == DefaultRules.PERSIAN_OTP_RULE_NAME }) db.rules().insert(DefaultRules.persianOtpRule().toEntity())
             settings.update { copy(defaultsVersion = DEFAULTS_VERSION) }
         }
     }
@@ -56,6 +59,22 @@ class MessageRepository(
         }
     }
 
+    @Volatile private var modelCache: LearnedModel? = null
+    @Volatile private var modelAt = 0L
+
+    /** Trained from your manual moves; rebuilt when stale (every couple of minutes) or after you move something. */
+    private suspend fun learnedModel(): LearnedModel {
+        val now = System.currentTimeMillis()
+        modelCache?.let { if (now - modelAt < 120_000) return it }
+        val b = LearnedModel.Builder()
+        db.messages().lessons(1500).forEach { b.add(it.sender, it.body, it.categoryId) }
+        return b.build().also { modelCache = it; modelAt = now }
+    }
+
+    /** How many of your moves the app can learn from right now. */
+    suspend fun lessonCount(): Int = learnedModel().examples
+    fun forgetLessons() { modelCache = null; modelAt = 0 }
+
     private suspend fun buildPipeline(s: AppSettings): Pipeline {
         ensureSeeded()
         val prof = Perf.profile(s.perfMode)
@@ -67,7 +86,10 @@ class MessageRepository(
         val memory: Map<String, String> = if (s.senderMemory) db.messages().senderMemory().associate { it.senderCore to it.categoryId } else emptyMap()
         val aiOn = s.pipeline.aiEnabled && "categorize" in s.aiCaps && prof.keywordAiOnArrival
         val cfg = s.pipeline.copy(aiEnabled = aiOn)
-        return Pipeline(engine, cats, people, BundledClassifier(learned), cfg, { contacts.isKnown(it) }, { it in approved }, { memory[it] })
+        val model = if (s.pipeline.learnAuto && prof.keywordAiOnArrival) learnedModel() else null
+        val catIds = cats.map { it.id }.toHashSet()
+        return Pipeline(engine, cats, people, BundledClassifier(learned), cfg, { contacts.isKnown(it) }, { it in approved }, { memory[it] },
+            learner = model?.let { m -> { snd: String, body: String -> m.predict(snd, body)?.takeIf { it.categoryId in catIds } } })
     }
 
     // ===================================================== decisions ==
@@ -220,6 +242,7 @@ class MessageRepository(
             }
             updated.chunked(300).forEach { c -> db.withTransaction { db.messages().updateAll(c) } }
             if ("learn" in s.aiCaps) { for (c in cores) db.corrections().upsert(Correction(c, to)) }
+            modelAt = 0   // retrain from this move
         }
     }
 
@@ -373,7 +396,7 @@ class MessageRepository(
         return n
     }
 
-    suspend fun clearLearning() = db.corrections().clear()
+    suspend fun clearLearning() { db.corrections().clear(); forgetLessons() }
 
-    private companion object { const val DEFAULTS_VERSION = 2 }
+    private companion object { const val DEFAULTS_VERSION = 3 }
 }

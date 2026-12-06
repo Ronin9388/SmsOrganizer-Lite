@@ -156,6 +156,18 @@ private fun summary(r: RuleEntity, cats: Map<String, Category>): String {
     return "${r.field.lowercase()} ${r.type.lowercase().replace('_', ' ')} \"${r.pattern}\" · $action · p${r.priority}"
 }
 
+private fun typeLabel(t: MatchType) = when (t) {
+    MatchType.KEYWORDS -> "Keywords"; MatchType.CONTAINS -> "Contains"; MatchType.STARTS_WITH -> "Starts with"
+    MatchType.ENDS_WITH -> "Ends with"; MatchType.EQUALS -> "Equals"; MatchType.REGEX -> "Regex"
+}
+
+private fun hintFor(r: Rule): String = when {
+    r.field == MatchField.SENDER && r.type == MatchType.STARTS_WITH -> "Number starts with, for example 0098 or 3000"
+    r.field == MatchField.SENDER && r.type == MatchType.CONTAINS -> "Number contains, for example 0000"
+    r.field == MatchField.BODY -> "Persian and English wording both work."
+    else -> "Persian and English digits both work."
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RuleEditor(initial: Rule, vm: MainViewModel, onDismiss: () -> Unit) {
@@ -170,9 +182,10 @@ private fun RuleEditor(initial: Rule, vm: MainViewModel, onDismiss: () -> Unit) 
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(r.name, { r = r.copy(name = it) }, label = { Text("Name") }, singleLine = true)
                 Text("Match on", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchField.entries.forEach { f -> FilterChip(r.field == f, { r = r.copy(field = f) }, { Text(if (f == MatchField.SENDER) "Sender" else "Message") }) } }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchType.entries.forEach { t -> FilterChip(r.type == t, { r = r.copy(type = t) }, { Text(t.name.lowercase().replace('_', ' ')) }) } }
-                OutlinedTextField(r.pattern, { r = r.copy(pattern = it) }, label = { Text(if (r.type == MatchType.KEYWORDS) "Keywords, separated by commas" else "Keyword, sender ID or regex") }, singleLine = r.type != MatchType.KEYWORDS, isError = regexError != null, supportingText = { regexError?.let { Text(it) } })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchField.entries.forEach { f -> FilterChip(r.field == f, { r = r.copy(field = f) }, { Text(if (f == MatchField.SENDER) "Sender number" else "Message text") }) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchType.entries.forEach { t -> FilterChip(r.type == t, { r = r.copy(type = t) }, { Text(typeLabel(t)) }) } }
+                OutlinedTextField(r.pattern, { r = r.copy(pattern = it) }, label = { Text(if (r.type == MatchType.KEYWORDS) "Keywords, separated by commas" else "Pattern") },
+                    supportingText = { Text(hintFor(r)) }, singleLine = r.type != MatchType.KEYWORDS, isError = regexError != null, supportingText = { regexError?.let { Text(it) } })
                 OutlinedTextField(sample, { sample = it }, label = { Text("Test text (optional)") }, singleLine = true,
                     supportingText = { if (sample.isNotEmpty() && canSave) Text(if (RuleEngine(emptyList()).matches(r, sample, sample)) "Matches" else "Doesn't match") })
                 Text("Put matches in", style = MaterialTheme.typography.labelLarge)

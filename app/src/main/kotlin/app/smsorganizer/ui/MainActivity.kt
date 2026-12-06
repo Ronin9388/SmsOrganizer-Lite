@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 if (s.secureWindow) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            OrganizerTheme(s) { WithLanguage(s.language) { AppRoot(vm, actions) } }
+            OrganizerTheme(s) { WithLanguage(s.language) { androidx.compose.runtime.key(s.language, isPersian(s.language)) { AppRoot(vm, actions) } } }
         }
         if (savedInstanceState == null) handleIntent(intent)
     }

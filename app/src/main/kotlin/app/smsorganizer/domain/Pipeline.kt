@@ -15,6 +15,8 @@ class Pipeline(
     private val isApprovedCore: (String) -> Boolean,
     /** What you did with this sender before (senderCore -> list id). Routes without any AI. Null = no memory. */
     private val memory: (String) -> String? = { null },
+    /** What your own moves taught it: (sender, body) -> a list, or null when it isn't sure. */
+    private val learner: ((String, String) -> Suggestion?)? = null,
 ) {
     private val cats = categories.associateBy { it.id }
     private val fallback: Category = cats[Cats.PERSONAL] ?: categories.minByOrNull { it.position }
@@ -34,12 +36,16 @@ class Pipeline(
         val ruleCat = o.categoryId?.let { cats[it] }
         val personCat = person?.categoryId?.let { cats[it] }
         val memoryCat = memory(Senders.core(sender))?.let { cats[it] }
+        // Only asked when nothing explicit (rule, person, your sender memory) decided: what did you do with texts like this?
+        val learnedSug = if (cfg.learnAuto && forced == null && ruleCat == null && person == null && memoryCat == null) learner?.invoke(sender, body) else null
+        val learnedCat = learnedSug?.takeIf { it.confidence >= cfg.learnThreshold }?.categoryId?.let { cats[it] }
         when {
             forced != null -> { cat = forced; confidence = 1f; source = Source.USER }
             ruleCat != null -> { cat = ruleCat; confidence = 1f; source = Source.RULE }
             personCat != null -> { cat = personCat; confidence = 1f; source = Source.PERSON }
-            person != null -> { source = Source.PERSON; confidence = 1f }
+            person != null -> { source = Source.PERSON; confidence = 1f; cats[Cats.PEOPLE]?.let { cat = it } }
             memoryCat != null -> { cat = memoryCat; confidence = 0.95f; source = Source.MEMORY }
+            learnedCat != null -> { cat = learnedCat; confidence = learnedSug!!.confidence; source = Source.LEARNED }
             cfg.aiEnabled && ai != null -> {
                 val s = ai.suggest(sender, body)
                 val target = s?.categoryId?.let { cats[it] }

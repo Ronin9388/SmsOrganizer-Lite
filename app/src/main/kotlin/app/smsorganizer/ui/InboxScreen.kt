@@ -142,10 +142,11 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                     val shape = RoundedCornerShape(if (ios) 16.dp else 20.dp)
                     // Tap = open the tab. Long-press = open it and select everything in it.
                     Box {
-                        Surface(shape = shape, color = if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        Surface(shape = shape, color = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                             border = if (on) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.clip(shape).combinedClickable(onClick = { vm.select(t) }, onLongClick = { tabMenu = t })) {
-                            Text(label(t), maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+                            Text(label(t), maxLines = 1, softWrap = false, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
                         }
                         DropdownMenu(tabMenu == t, { tabMenu = null }) {
                             DropdownMenuItem(text = { Text("Select everything") }, onClick = { tabMenu = null; vm.selectAllIn(t) })

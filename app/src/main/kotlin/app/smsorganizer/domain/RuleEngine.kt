@@ -16,14 +16,21 @@ class RuleEngine(rules: List<Rule>) {
         val matchedIds: List<Long> = emptyList(),
     )
 
+    private val keywordCache = HashMap<Rule, List<String>>()
+    private val patternCache = HashMap<Rule, String>()
+    private fun kw(r: Rule) = keywordCache.getOrPut(r) { Keywords.split(r.pattern).map { Norm.text(it) } }
+    private fun pat(r: Rule) = patternCache.getOrPut(r) { Norm.text(r.pattern.trim()) }
+
     fun evaluate(sender: String, body: String): Outcome {
         var cat: String? = null
         var ruleId: Long? = null
         var allow = false
         var keep = false
         val ids = mutableListOf<Long>()
+        val forms = Norm.senderForms(sender)
+        val bodyN = Norm.text(body)
         for (r in active) {
-            if (!matches(r, sender, body)) continue
+            if (!matchesN(r, forms, bodyN, body)) continue
             ids += r.id
             if (cat == null && r.categoryId != null) { cat = r.categoryId; ruleId = r.id }
             allow = allow || r.allowSender
@@ -33,16 +40,24 @@ class RuleEngine(rules: List<Rule>) {
         return Outcome(cat, ruleId, allow, keep, ids)
     }
 
-    fun matches(r: Rule, sender: String, body: String): Boolean {
-        val target = if (r.field == MatchField.SENDER) sender else body
+    fun matches(r: Rule, sender: String, body: String): Boolean = matchesN(r, Norm.senderForms(sender), Norm.text(body), body)
+
+    /**
+     * SENDER rules look at the number as you'd type it: "starts with 0912", "contains 0000", "ends with 99" (Persian digits work too).
+     * BODY rules look at the message text. Everything ignores case and Persian/Arabic spelling variants.
+     */
+    private fun matchesN(r: Rule, senderForms: List<String>, bodyN: String, bodyRaw: String): Boolean {
+        val targets = if (r.field == MatchField.SENDER) senderForms else listOf(bodyN)
         return when (r.type) {
-            MatchType.KEYWORDS -> Keywords.split(r.pattern).any { target.contains(it, ignoreCase = true) }
-            MatchType.CONTAINS -> target.contains(r.pattern, ignoreCase = true)
-            MatchType.STARTS_WITH -> target.trim().startsWith(r.pattern, ignoreCase = true)
-            MatchType.EQUALS -> target.trim().equals(r.pattern.trim(), ignoreCase = true)
+            MatchType.KEYWORDS -> kw(r).any { w -> targets.any { it.contains(w) } }
+            MatchType.CONTAINS -> pat(r).let { p -> p.isNotEmpty() && targets.any { it.contains(p) } }
+            MatchType.STARTS_WITH -> pat(r).let { p -> p.isNotEmpty() && targets.any { it.trim().startsWith(p) } }
+            MatchType.ENDS_WITH -> pat(r).let { p -> p.isNotEmpty() && targets.any { it.trim().endsWith(p) } }
+            MatchType.EQUALS -> pat(r).let { p -> targets.any { it.trim() == p } }
             MatchType.REGEX -> {
                 val re = regexes.getOrPut(r) { compile(r.pattern) } ?: return false
-                try { re.containsMatchIn(Budgeted(target, REGEX_BUDGET)) } catch (_: IllegalStateException) { false }
+                val raw = if (r.field == MatchField.SENDER) senderForms.first() else bodyRaw
+                try { re.containsMatchIn(Budgeted(raw, REGEX_BUDGET)) } catch (_: IllegalStateException) { false }
             }
         }
     }
@@ -87,8 +102,16 @@ object DefaultRules {
     fun bankRule() = Rule(name = BANK_RULE_NAME, field = MatchField.BODY, type = MatchType.KEYWORDS, pattern = "bank,\u0628\u0627\u0646\u06A9",
         categoryId = Cats.FINANCE, priority = 110, builtIn = true)
 
+    const val PERSIAN_OTP_RULE_NAME = "Persian code words"
+
+    /** Texts saying "your verification code" in Persian go to OTPs. Typed as separate words, so you can add yours. */
+    fun persianOtpRule() = Rule(name = PERSIAN_OTP_RULE_NAME, field = MatchField.BODY, type = MatchType.KEYWORDS,
+        pattern = "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F, \u0631\u0645\u0632 \u06CC\u06A9 \u0628\u0627\u0631 \u0645\u0635\u0631\u0641, \u0631\u0645\u0632 \u067E\u0648\u06CC\u0627, \u06A9\u062F \u0641\u0639\u0627\u0644\u0633\u0627\u0632\u06CC, \u06A9\u062F \u0648\u0631\u0648\u062F",
+        categoryId = Cats.OTP, priority = 105, builtIn = true)
+
     fun all(): List<Rule> = listOf(
         bankRule(),
+        persianOtpRule(),
         r("OTP codes", "\\b(otp|one[- ]time (password|pin)|verification code|passcode|security code|login code)\\b", Cats.OTP, 100),
         r("Bank & payments", "\\b(debited|credited|a/c|acct|avl\\.? ?bal|upi|txn|withdrawn|spent|imps|neft)\\b", Cats.FINANCE, 80),
         r("Bills & reminders", "\\b(bill|due (on|by|date)|invoice|statement|recharge|expires?|premium|emi|outstanding)\\b", Cats.BILLS, 70),

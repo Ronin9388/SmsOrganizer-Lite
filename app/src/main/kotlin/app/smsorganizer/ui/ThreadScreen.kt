@@ -101,7 +101,7 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (mine) 18.dp else 4.dp, bottomEnd = if (mine) 4.dp else 18.dp),
                         color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                         contentColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        shadowElevation = 2.dp, modifier = Modifier.widthIn(max = 300.dp),
+                        shadowElevation = app.smsorganizer.ui.theme.shadowDp(app.smsorganizer.ui.theme.LocalShadow.current), modifier = Modifier.widthIn(max = 300.dp),
                     ) {
                         Column(Modifier.combinedClickable(onClick = {}, onLongClick = { if (!masked) rowMenu = m }).padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text(if (masked) "Locked message. Unlock in the Inbox." else m.body)

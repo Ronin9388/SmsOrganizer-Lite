@@ -5,11 +5,11 @@ enum class CatAction { LOG, ARCHIVE, MARK_READ, SILENCE }
 enum class Bucket { PRIMARY, PENDING, JUNK, ARCHIVE, TRASH }
 enum class AiMode { SUGGEST, ASK, AUTO }
 /** MEMORY = routed by what you did with this sender before (no AI needed). USER_ONE = moved by hand, this one message only. */
-enum class Source { RULE, PERSON, USER, USER_ONE, MEMORY, AI, DEFAULT }
+enum class Source { RULE, PERSON, USER, USER_ONE, MEMORY, LEARNED, AI, DEFAULT }
 enum class SenderKind { PERSON, SHORT_CODE, ALPHANUMERIC }
 enum class MatchField { SENDER, BODY }
 /** KEYWORDS = several words separated by commas; matches when ANY of them is found. */
-enum class MatchType { KEYWORDS, CONTAINS, STARTS_WITH, EQUALS, REGEX }
+enum class MatchType { KEYWORDS, CONTAINS, STARTS_WITH, ENDS_WITH, EQUALS, REGEX }
 enum class NotifyMode { NORMAL, SILENT, PRIORITY }
 
 /** What swiping a message row left or right can do. Both directions are chosen in Settings. */
@@ -40,7 +40,7 @@ data class Category(
 
 object Cats {
     const val FINANCE = "finance"; const val OTP = "otp"; const val BILLS = "bills"
-    const val PERSONAL = "personal"; const val PROMO = "promo"
+    const val PERSONAL = "personal"; const val PROMO = "promo"; const val PEOPLE = "people"
 }
 
 object DefaultCategories {
@@ -50,7 +50,10 @@ object DefaultCategories {
         Category(Cats.BILLS, "Bills", "receipt", 1, position = 2, builtIn = true),
         Category(Cats.PERSONAL, "Personal", "person", 3, position = 3, builtIn = true),
         Category(Cats.PROMO, "Junk", "block", 0, setOf(CatAction.LOG, CatAction.MARK_READ, CatAction.SILENCE), showInNew = false, position = 4, builtIn = true),
+        peopleCategory(),
     )
+    /** Messages from the people you added. Separate from Personal (texts from unknown numbers that look personal). */
+    fun peopleCategory() = Category(Cats.PEOPLE, "People", "people", 3, position = 5, builtIn = true)
 }
 
 data class Extracted(val otp: String? = null, val amount: String? = null, val dueDate: String? = null)
@@ -98,6 +101,9 @@ data class PipelineConfig(
     val aiEnabled: Boolean = true,
     val aiMode: AiMode = AiMode.SUGGEST,
     val aiThreshold: Float = 0.9f,
+    /** Sort by itself when what you taught it (your own moves) points clearly at one list. */
+    val learnAuto: Boolean = true,
+    val learnThreshold: Float = 0.85f,
 )
 
 data class Suggestion(val categoryId: String, val confidence: Float, val reason: String)

@@ -358,7 +358,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.settings.update(f)
         if (reclassify) app.repo.reclassifyAll()
     }
-    fun clearLearning() = viewModelScope.launch { app.repo.clearLearning(); note.value = "AI memory cleared." }
+    internal val destState = androidx.compose.runtime.mutableStateOf(Dest.Inbox)
+    val lessons = MutableStateFlow(0)
+    fun refreshLessons() { viewModelScope.launch { lessons.value = safeLessons() } }
+    private suspend fun safeLessons(): Int = try { app.repo.lessonCount() } catch (e: Exception) { 0 }
+    fun clearLearning() = viewModelScope.launch { app.repo.clearLearning(); lessons.value = 0; note.value = "AI memory cleared." }
 
     // ---------- data upkeep ----------
     fun resortEverything() = viewModelScope.launch { note.value = "Re-sorting…"; app.repo.reclassifyAll(everything = true); note.value = "Everything re-sorted." }

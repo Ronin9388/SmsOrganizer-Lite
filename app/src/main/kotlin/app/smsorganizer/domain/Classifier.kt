@@ -25,7 +25,7 @@ interface AiClassifier {
  * the user made (learned: senderCore -> categoryId). Slower, smarter engines (on-device LLM, remote API) run
  * asynchronously through ai/AiAgent and produce reviewable proposals instead.
  */
-class BundledClassifier(private val learned: Map<String, String> = emptyMap()) : AiClassifier {
+class BundledClassifier(private val learned: Map<String, String> = emptyMap(), private val model: LearnedModel? = null) : AiClassifier {
     private val keywords: Map<String, List<String>> = mapOf(
         Cats.FINANCE to listOf("debited", "credited", "a/c", "account", "balance", "avl bal", "upi", "txn", "transaction", "withdrawn", "spent", "card ending", "payment received", "imps", "neft"),
         Cats.BILLS to listOf("bill", "due", "invoice", "statement", "recharge", "expires", "expiry", "renew", "reminder", "emi", "premium", "outstanding"),
@@ -35,6 +35,7 @@ class BundledClassifier(private val learned: Map<String, String> = emptyMap()) :
 
     override fun suggest(sender: String, body: String): Suggestion? {
         learned[Senders.core(sender)]?.let { return Suggestion(it, 0.97f, "Matches a correction you made") }
+        model?.predict(sender, body)?.takeIf { it.confidence >= 0.6f }?.let { return it }
         val l = body.lowercase()
         val scores = keywords.mapValues { (_, words) -> words.count { l.contains(it) } }.toMutableMap()
         if (Extractor.extract(body).amount != null) scores[Cats.FINANCE] = scores.getValue(Cats.FINANCE) + 1

@@ -65,8 +65,23 @@ fun formatTime(ts: Long, use24h: Boolean = true): String {
 fun copySensitive(ctx: Context, text: String, clearSec: Int = 30) = Clip.copyCode(ctx, text, clearSec)
 
 @Composable
+/** A rainbow slider: pick a colour like you see it. "Default" goes back to the theme's own colour. */
+@Composable
+fun HueRow(title: String, hue: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            if (hue >= 0) TextButton(onClick = { onChange(-1) }) { Text("Default") }
+        }
+        val rainbow = androidx.compose.ui.graphics.Brush.horizontalGradient((0..6).map { androidx.compose.ui.graphics.Color.hsv(it * 60f % 360f, 0.7f, 0.85f) })
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(rainbow))
+        Slider(value = if (hue < 0) 0f else hue.toFloat(), onValueChange = { v -> onChange(v.toInt().coerceIn(0, 359)) }, valueRange = 0f..359f)
+    }
+}
+
+@Composable
 fun SectionCard(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = app.smsorganizer.ui.theme.shadowDp(app.smsorganizer.ui.theme.LocalShadow.current, 1), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Column(Modifier.padding(14.dp)) {
             if (title != null) Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
             content()

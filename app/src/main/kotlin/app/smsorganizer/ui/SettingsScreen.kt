@@ -61,7 +61,7 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 Spacer(Modifier.height(10.dp))
                 Seg(listOf(ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark", ThemeMode.AUTO to "Auto"), s.themeMode) { m -> vm.update { copy(themeMode = m) } }
                 Spacer(Modifier.height(8.dp))
-                Seg(listOf(Look.ANDROID to "Android", Look.IOS to "iOS"), s.look) { l -> vm.update { copy(look = l) } }
+                if (BuildConfig.IOS_STYLE) Seg(listOf(Look.ANDROID to "Android", Look.IOS to "iOS"), s.look) { l -> vm.update { copy(look = l) } }
                 Spacer(Modifier.height(12.dp))
                 Text("Text size: ${(s.fontScale * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                 Slider(value = s.fontScale, onValueChange = { v -> vm.update { copy(fontScale = (v * 20).roundToInt() / 20f) } }, valueRange = 0.8f..1.4f, steps = 11)
@@ -76,6 +76,11 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 Text("Persian color: ${active?.name ?: PersianPalette[s.persianIdx.coerceIn(0, 7)].name}", style = MaterialTheme.typography.labelLarge)
                 Slider(value = s.persianIdx.toFloat(), onValueChange = { v -> vm.update { copy(persianIdx = v.roundToInt(), activeCustomTheme = -1) } }, valueRange = 0f..7f, steps = 6)
                 Swatches(s.persianIdx) { i -> vm.update { copy(persianIdx = i, activeCustomTheme = -1) } }
+                Spacer(Modifier.height(8.dp))
+                HueRow("Accent color", s.accentHue) { h -> vm.update { copy(accentHue = h) } }
+                HueRow("Background color", s.bgHue) { h -> vm.update { copy(bgHue = h) } }
+                Text("Shadow", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                Seg(listOf(0 to "None", 1 to "Soft", 2 to "Medium", 3 to "Deep"), s.shadowLevel) { n -> vm.update { copy(shadowLevel = n) } }
                 Spacer(Modifier.height(12.dp))
                 Text("My themes", style = MaterialTheme.typography.labelLarge)
                 s.customThemes.forEachIndexed { i, t ->

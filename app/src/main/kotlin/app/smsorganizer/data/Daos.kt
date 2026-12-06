@@ -85,6 +85,10 @@ interface MessageDao {
     /** The newest list you (or an approved AI proposal) filed each sender under. This is the "sender memory". */
     @Query("SELECT senderCore, categoryId, MAX(timestamp) AS ts FROM messages WHERE source='USER' AND outgoing=0 AND senderCore != '' GROUP BY senderCore")
     suspend fun senderMemory(): List<SenderMem>
+
+    /** What you taught: messages you moved by hand, newest first. The learning model is trained from these. */
+    @Query("SELECT * FROM messages WHERE source IN ('USER','USER_ONE') AND outgoing=0 AND manualBucket IS NULL ORDER BY timestamp DESC LIMIT :n")
+    suspend fun lessons(n: Int): List<MessageEntity>
 }
 
 @Dao

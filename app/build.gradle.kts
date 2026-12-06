@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "app.smsorganizer.lite"
-        buildConfigField("boolean", "READ_ONLY_MODE", "false"); buildConfigField("boolean", "REMOTE_AI", "false"); buildConfigField("boolean", "ON_DEVICE_AI", "false")
+        buildConfigField("boolean", "READ_ONLY_MODE", "false"); buildConfigField("boolean", "REMOTE_AI", "false"); buildConfigField("boolean", "ON_DEVICE_AI", "false"); buildConfigField("boolean", "IOS_STYLE", "false")
         minSdk = 26
         targetSdk = 36
         versionCode = 1

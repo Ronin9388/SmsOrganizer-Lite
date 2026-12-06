@@ -117,6 +117,18 @@ fun AiScreen(vm: MainViewModel, actions: Actions) {
                 OutlinedButton(onClick = { vm.clearLearning() }) { Text("Reset AI memory") }
             }
 
+            SectionCard("Learning") {
+                val n by vm.lessons.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { vm.refreshLessons() }
+                Text("The app watches where you move messages and starts sorting the same way. It needs a few examples per list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Learned from $n of your moves", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                ToggleRow("Sort automatically from what I taught it", null, p.learnAuto) { on -> vm.update(reclassify = true) { copy(pipeline = pipeline.copy(learnAuto = on)) } }
+                if (p.learnAuto) {
+                    Text("Confidence needed: ${(p.learnThreshold * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                    Slider(p.learnThreshold, { v -> vm.update { copy(pipeline = pipeline.copy(learnThreshold = v)) } }, valueRange = 0.6f..0.99f)
+                }
+            }
+
             SectionCard("Engine") {
                 val opts = buildList {
                     add("bundled" to "Built-in"); if (BuildConfig.ON_DEVICE_AI) add("ondevice" to "On-device model")

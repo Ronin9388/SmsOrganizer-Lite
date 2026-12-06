@@ -60,7 +60,7 @@ fun Text(
     )
 }
 
-private val patterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
+internal val patterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
     Regex("""(\d+) selected""") to { m -> "${m.groupValues[1]} انتخاب شد" },
     Regex("""New (\d+)""") to { m -> "جدید ${m.groupValues[1]}" },
     Regex("""Pending (\d+)""") to { m -> "در انتظار ${m.groupValues[1]}" },
@@ -101,14 +101,36 @@ private val patterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
     Regex("""Approve sender (.+)""") to { m -> "تأیید فرستنده ${m.groupValues[1]}" },
     Regex("""Trash is emptied after (\d+) days\. Swipe right to restore\.""") to { m -> "سطل زباله پس از ${m.groupValues[1]} روز خالی می‌شود. برای بازیابی به راست بکشید." },
     Regex("""Delete "(.+)"\?""") to { m -> "«${m.groupValues[1]}» حذف شود؟" },
-    Regex("""AI has (\d+) suggestions?\. Tap a chip to accept\.""") to { m -> "هوش مصنوعی ${m.groupValues[1]} پیشنهاد دارد. برای پذیرفتن روی برچسب بزنید." },
+    Regex("""AI has (\d+) suggestions?\. Tap a chip to accept\.""") to { m -> "هوشمند ${m.groupValues[1]} پیشنهاد دارد. برای پذیرفتن روی برچسب بزنید." },
 )
 
-fun tr(s: String): String = fa[s] ?: patterns.firstNotNullOfOrNull { (r, f) -> r.matchEntire(s)?.let(f) } ?: s
+private val trCache = object : java.util.LinkedHashMap<String, String>(256, 0.75f, true) {
+    override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>?) = size > 3000
+}
 
-private val fa: Map<String, String> = mapOf(
+/** Translates one string. Results are cached because list rows call this on every redraw. */
+fun tr(s: String): String {
+    if (s.length < 2) return s
+    fa[s]?.let { return it }
+    if (s.length > 200) return s   // message bodies: never pattern-matched
+    synchronized(trCache) { trCache[s]?.let { return it } }
+    val out = trSlow(s)
+    synchronized(trCache) { trCache[s] = out }
+    return out
+}
+
+private fun trSlow(s: String): String = fa[s] ?: faMore[s] ?: patterns.firstNotNullOfOrNull { (r, f) -> r.matchEntire(s)?.let(f) }
+    ?: morePatterns.firstNotNullOfOrNull { (r, f) -> r.matchEntire(s)?.let(f) } ?: trParts(s)
+
+/** "a · b · c" strings (summaries) are translated piece by piece. */
+private fun trParts(s: String): String {
+    if (" · " !in s) return s
+    return s.split(" · ").joinToString(" · ") { p -> tr(p) }
+}
+
+internal val fa: Map<String, String> = mapOf(
     // navigation + main screens
-    "Inbox" to "صندوق پیام", "People" to "افراد", "Sorting" to "مرتب‌سازی", "AI" to "هوش مصنوعی", "Settings" to "تنظیمات",
+    "Inbox" to "صندوق پیام", "People" to "افراد", "Sorting" to "مرتب‌سازی", "AI" to "هوشمند", "Settings" to "تنظیمات",
     "Messages" to "پیام‌ها", "New" to "جدید", "Pending" to "در انتظار", "Junk" to "هرزنامه", "Junk log" to "گزارش هرزنامه", "Archive" to "بایگانی", "Trash" to "سطل زباله",
     "Personal" to "شخصی", "Finance" to "مالی", "OTPs" to "کدهای یک‌بارمصرف", "Bills" to "قبض‌ها", "Lists" to "فهرست‌ها", "Rules" to "قانون‌ها",
     "Search on this device" to "جستجو در این دستگاه", "Search people or numbers" to "جستجوی افراد یا شماره‌ها",
@@ -222,7 +244,7 @@ private val fa: Map<String, String> = mapOf(
     "Diagnostics" to "عیب‌یابی", "If the app closed by itself, the reason is here" to "اگر برنامه خودش بسته شد، دلیلش اینجاست", "No crash recorded." to "خطایی ثبت نشده.", "Copy report" to "کپی گزارش", "Clear" to "پاک کردن", "Copied." to "کپی شد.",
     "Whole app" to "کل برنامه", "Lists & rules" to "فهرست‌ها و قانون‌ها", "File messages in a list…" to "گذاشتن پیام‌ها در یک فهرست…", "File in…" to "گذاشتن در…", "File people's messages" to "گذاشتن پیام‌های افراد",
     "Whose messages?" to "پیام‌های چه کسانی؟", "Everyone" to "همه", "Put them in" to "بگذار در", "File them" to "بگذار",
-    "API key (optional for local)" to "کلید API (برای محلی اختیاری)", "API key (saved, type to replace)" to "کلید API (ذخیره شده، برای تغییر بنویسید)", "Custom" to "سفارشی", "Filter" to "فیلتر", "Nothing" to "هیچ‌چیز",
+    "API key (optional for local)" to "کلید API (برای محلی اختیاری)", "API key (saved, type to replace)" to "کلید API (ذخیره شده، برای تغییر بنویسید)", "Custom" to "سفارشی", "Filter" to "فیلتر", "Nothing" to "خالی",
     "Counts as approved in Strict Sender Control" to "در کنترل سخت‌گیرانه فرستنده، تأییدشده حساب می‌شود", "Creates a rule you can edit under Sorting" to "قانونی می‌سازد که در بخش مرتب‌سازی قابل ویرایش است", "Creates one editable rule" to "یک قانون قابل ویرایش می‌سازد",
     "Everything waits in Proposals." to "همه‌چیز در پیشنهادها منتظر می‌ماند.", "Fine-tune its behavior and keywords under Sorting." to "رفتار و کلیدواژه‌های آن را در بخش مرتب‌سازی تنظیم کنید.",
     "Highest priority wins. Yours start at 50; built-ins use 60 to 100, so raise yours to override them." to "اولویت بالاتر برنده است. قانون‌های شما از ۵۰ شروع می‌شوند و قانون‌های داخلی ۶۰ تا ۱۰۰ دارند؛ برای غلبه بر آن‌ها عدد خود را بالاتر ببرید.",

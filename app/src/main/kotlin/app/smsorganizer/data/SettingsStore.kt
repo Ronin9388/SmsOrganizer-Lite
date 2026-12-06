@@ -85,6 +85,10 @@ data class AppSettings(
     val clipboardClearSec: Int = 30,
     // ---- housekeeping flags ----
     val sentImported: Boolean = false,
+    // ---- colours (0..360 hue; -1 = use the chosen theme as is) and shadow strength 0..3 ----
+    val accentHue: Int = -1,
+    val bgHue: Int = -1,
+    val shadowLevel: Int = 1,
     val defaultsVersion: Int = 0,
 )
 
@@ -121,6 +125,8 @@ class SettingsStore(private val ctx: Context) {
         val otpPop = booleanPreferencesKey("otp_popup"); val otpCopy = booleanPreferencesKey("otp_autocopy")
         val otpNotif = booleanPreferencesKey("otp_in_notification"); val clipSec = intPreferencesKey("clipboard_clear_sec")
         val sentImported = booleanPreferencesKey("sent_imported"); val defVer = intPreferencesKey("defaults_version")
+        val accHue = intPreferencesKey("accent_hue"); val bgHueK = intPreferencesKey("bg_hue"); val shadowK = intPreferencesKey("shadow_level")
+        val learnA = booleanPreferencesKey("learn_auto"); val learnT = floatPreferencesKey("learn_thr")
     }
 
     private inline fun <reified E : Enum<E>> Preferences.enumOf(k: Preferences.Key<String>, def: E): E =
@@ -140,6 +146,8 @@ class SettingsStore(private val ctx: Context) {
                 aiEnabled = p[K.ai] ?: true,
                 aiMode = p[K.aiMode]?.let { runCatching { AiMode.valueOf(it) }.getOrNull() } ?: AiMode.SUGGEST,
                 aiThreshold = p[K.aiThr] ?: 0.9f,
+                learnAuto = p[K.learnA] ?: true,
+                learnThreshold = p[K.learnT] ?: 0.85f,
             ),
             aiCaps = p[K.caps] ?: d.aiCaps,
             onboarded = p[K.onboarded] ?: false,
@@ -165,6 +173,7 @@ class SettingsStore(private val ctx: Context) {
             otpPopup = p[K.otpPop] ?: d.otpPopup, otpAutoCopy = p[K.otpCopy] ?: d.otpAutoCopy,
             otpInNotification = p[K.otpNotif] ?: d.otpInNotification, clipboardClearSec = p[K.clipSec] ?: d.clipboardClearSec,
             sentImported = p[K.sentImported] ?: false, defaultsVersion = p[K.defVer] ?: 0,
+            accentHue = p[K.accHue] ?: -1, bgHue = p[K.bgHueK] ?: -1, shadowLevel = p[K.shadowK] ?: 1,
         )
     }
 
@@ -190,6 +199,8 @@ class SettingsStore(private val ctx: Context) {
         p[K.notify] = s.notifyEnabled; p[K.notifyText] = s.notifyShowText; p[K.otpPop] = s.otpPopup; p[K.otpCopy] = s.otpAutoCopy
         p[K.otpNotif] = s.otpInNotification; p[K.clipSec] = s.clipboardClearSec
         p[K.sentImported] = s.sentImported; p[K.defVer] = s.defaultsVersion
+        p[K.accHue] = s.accentHue; p[K.bgHueK] = s.bgHue; p[K.shadowK] = s.shadowLevel
+        p[K.learnA] = s.pipeline.learnAuto; p[K.learnT] = s.pipeline.learnThreshold
     }
 
     val flow: Flow<AppSettings> = ctx.store.data.map { decode(it) }
