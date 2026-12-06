@@ -29,6 +29,7 @@ class MessageRepository(
     private val settings: SettingsStore,
     private val contacts: ContactsLookup,
 ) {
+    private val learning = LearningStore(ctx)
     private val seedLock = Mutex()
     private val resortLock = Mutex()
 
@@ -42,7 +43,13 @@ class MessageRepository(
             settings.update { copy(defaultsSeeded = true, defaultsVersion = DEFAULTS_VERSION) }
         } else if (st.defaultsVersion < DEFAULTS_VERSION) {
             // v2: the "bank" -> Finance rule. Added once, never re-added if you delete or edit it.
-            if (db.rules().all().none { it.name == DefaultRules.BANK_RULE_NAME }) db.rules().insert(DefaultRules.bankRule().toEntity())
+            if (st.defaultsVersion < 2 && db.rules().all().none { it.name == DefaultRules.BANK_RULE_NAME }) db.rules().insert(DefaultRules.bankRule().toEntity())
+            // v3: the People list and the Persian built-in rules. Added once; delete or edit them freely afterwards.
+            if (st.defaultsVersion < 3) {
+                db.categories().insertIfMissing(DefaultCategories.all().filter { it.id == Cats.PEOPLE }.map { it.toEntity() })
+                val have = db.rules().all().map { it.name }.toSet()
+                db.rules().insertAll(DefaultRules.persian().filter { it.name !in have }.map { it.toEntity() })
+            }
             settings.update { copy(defaultsVersion = DEFAULTS_VERSION) }
         }
     }
@@ -67,7 +74,8 @@ class MessageRepository(
         val memory: Map<String, String> = if (s.senderMemory) db.messages().senderMemory().associate { it.senderCore to it.categoryId } else emptyMap()
         val aiOn = s.pipeline.aiEnabled && "categorize" in s.aiCaps && prof.keywordAiOnArrival
         val cfg = s.pipeline.copy(aiEnabled = aiOn)
-        return Pipeline(engine, cats, people, BundledClassifier(learned), cfg, { contacts.isKnown(it) }, { it in approved }, { memory[it] })
+        val model = if ("learn" in s.aiCaps) learning.model() else null
+        return Pipeline(engine, cats, people, BundledClassifier(learned, model, cats.map { it.id }.toSet()), cfg, { contacts.isKnown(it) }, { it in approved }, { memory[it] })
     }
 
     // ===================================================== decisions ==
@@ -219,7 +227,11 @@ class MessageRepository(
                 redecide(p, it.copy(categoryId = to, source = Source.USER.name, suggestedCategoryId = null, aiState = 0))
             }
             updated.chunked(300).forEach { c -> db.withTransaction { db.messages().updateAll(c) } }
-            if ("learn" in s.aiCaps) { for (c in cores) db.corrections().upsert(Correction(c, to)) }
+            if ("learn" in s.aiCaps) {
+                for (c in cores) db.corrections().upsert(Correction(c, to))
+                // Teach the word model with the messages the user actually moved (not the ones that followed along).
+                learning.train(to, picked.filter { !it.outgoing }.map { it.sender to it.body })
+            }
         }
     }
 
@@ -271,6 +283,7 @@ class MessageRepository(
         db.rules().deleteForCategory(id)
         db.people().detachCategory(id)
         db.categories().delete(id)
+        learning.dropCategory(id)
         reclassifyAll()
         return true
     }
@@ -373,7 +386,13 @@ class MessageRepository(
         return n
     }
 
-    suspend fun clearLearning() = db.corrections().clear()
+    suspend fun clearLearning() { db.corrections().clear(); learning.clear() }
 
-    private companion object { const val DEFAULTS_VERSION = 2 }
+    /** For the AI manager: the word model, so the offline review uses what you taught. */
+    suspend fun learnedModel(): LearnedModel = learning.model()
+
+    /** Number of messages the AI has learned from (shown in the AI screen). */
+    suspend fun learnedCount(): Int = learning.model().totalDocs
+
+    private companion object { const val DEFAULTS_VERSION = 3 }
 }

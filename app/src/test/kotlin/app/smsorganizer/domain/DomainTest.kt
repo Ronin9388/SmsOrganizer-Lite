@@ -115,8 +115,11 @@ class DomainTest {
         val learned = mapOf("ACMECO" to Cats.FINANCE)
         val a = pipe(PipelineConfig(aiMode = AiMode.AUTO), learned = learned).decide("VM-ACMECO", "hello there")
         assertEquals(Cats.FINANCE, a.categoryId); assertEquals(Source.AI, a.source)
+        // Corrections you made yourself are applied even in Suggest mode; plain keyword guesses only ever suggest.
         val s = pipe(PipelineConfig(aiMode = AiMode.SUGGEST), learned = learned).decide("VM-ACMECO", "hello there")
-        assertEquals(Cats.PERSONAL, s.categoryId); assertNotNull(s.suggestion)
+        assertEquals(Cats.FINANCE, s.categoryId)
+        val k = pipe(PipelineConfig(aiMode = AiMode.SUGGEST)).decide("VM-NEWCO", "claim exclusive hurry win now http://x.y")
+        assertEquals(Cats.PERSONAL, k.categoryId); assertNotNull(k.suggestion)
     }
 
     @Test fun aiSuggestionForDeletedListIsDropped() {
@@ -212,5 +215,71 @@ class DomainTest {
         assertEquals(PerfMode.NORMAL, Perf.recommend(6_000, 8, false, 33))
         assertEquals(PerfMode.HEAVY, Perf.recommend(12_000, 8, false, 34))
         assertFalse(Perf.profile(PerfMode.VERY_LITE).modelAllowed)
+    }
+
+    // ---- v3: normalization, number rules, Persian, learning, People ----
+    private fun rule(type: MatchType, pat: String, field: MatchField = MatchField.SENDER, cat: String = Cats.FINANCE) =
+        Rule(id = 900, name = "t", field = field, type = type, pattern = pat, categoryId = cat, priority = 200)
+
+    @Test fun persianDigitsAndLettersNormalize() {
+        assertEquals("0000", TextNorm.asciiDigits("\u06F0\u06F0\u06F0\u06F0"))
+        assertEquals(TextNorm.normalize("\u0643\u062F \u062A\u0623\u064A\u064A\u062F"), TextNorm.normalize("\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F"))
+    }
+    @Test fun numberContainsZeros() {
+        val d = pipe(extra = listOf(rule(MatchType.NUM_CONTAINS, "0000"))).decide("+98 912 000 0123", "hello")
+        assertEquals(Cats.FINANCE, d.categoryId); assertEquals(Source.RULE, d.source)
+    }
+    @Test fun numberStartsMatchesIranianForms() {
+        val p = pipe(extra = listOf(rule(MatchType.NUM_STARTS, "0912")))
+        assertEquals(Source.RULE, p.decide("+989121234567", "x").source)
+        assertEquals(Source.RULE, p.decide("09121234567", "x").source)
+        assertNotEquals(Source.RULE, p.decide("09351234567", "x").source)
+    }
+    @Test fun numberStartsPersianDigitsInRule() {
+        assertEquals(Source.RULE, pipe(extra = listOf(rule(MatchType.NUM_STARTS, "\u06F0\u06F9\u06F1\u06F2"))).decide("09121234567", "x").source)
+    }
+    @Test fun persianOtpPhraseGoesToOtps() {
+        val d = pipe().decide("3000123", "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0634\u0645\u0627: \u06F1\u06F2\u06F3\u06F4\u06F5")
+        assertEquals(Cats.OTP, d.categoryId); assertEquals("12345", d.extracted.otp)
+    }
+    @Test fun persianOtpPhraseWithHamzaAndArabicYeh() {
+        val d = pipe().decide("3000123", "\u0643\u062F \u062A\u0623\u064A\u064A\u062F \u0634\u0645\u0627 5821")
+        assertEquals(Cats.OTP, d.categoryId)
+    }
+    @Test fun personGoesToPeopleList() {
+        val d = pipe(people = listOf(Person(1, "Ali", listOf("09121234567")))).decide("09121234567", "salam")
+        assertEquals(Cats.PEOPLE, d.categoryId); assertEquals(Source.PERSON, d.source)
+    }
+    @Test fun peopleAndPersonalAreDifferentLists() {
+        assertEquals(2, cats.count { it.id == Cats.PEOPLE || it.id == Cats.PERSONAL })
+    }
+    @Test fun learnerFollowsUserMoves() {
+        val m = LearnedModel()
+        repeat(4) { m.train("shop", "AX-SNAPP", "Your ride receipt for trip $it is ready") }
+        repeat(4) { m.train("other", "AX-BANKX", "Loan reminder installment $it") }
+        val g = m.predict("AX-NEWID", "Your ride receipt for trip 77 is ready")!!
+        assertEquals("shop", g.categoryId); assertTrue(g.confidence >= 0.8f)
+    }
+    @Test fun learnerSurvivesSerializeRoundTrip() {
+        val m = LearnedModel(); repeat(3) { m.train("x", "AA-ONE", "\u0633\u0644\u0627\u0645 \u062F\u0648\u0633\u062A") }
+        val m2 = LearnedModel.parse(m.serialize())
+        assertEquals("x", m2.predict("AA-ONE", "\u0633\u0644\u0627\u0645 \u062F\u0648\u0633\u062A")!!.categoryId)
+    }
+    @Test fun learnerNeverAnswersWithDeletedList() {
+        val m = LearnedModel(); repeat(5) { m.train("gone", "AA-ONE", "same text here") }
+        assertNull(m.predict("AA-ONE", "same text here", allowed = setOf(Cats.OTP)))
+    }
+    @Test fun classifierUsesLearnedModel() {
+        val m = LearnedModel(); repeat(5) { m.train(Cats.BILLS, "AX-GYM", "membership renewal notice") }
+        val s = BundledClassifier(model = m).suggest("AX-GYM", "membership renewal notice")
+        assertEquals(Cats.BILLS, s?.categoryId)
+    }
+    @Test fun hsvRed() { val c = ColorMath.hsv(0f, 1f, 1f); assertEquals(1f, c[0], 0.001f); assertEquals(0f, c[1], 0.001f) }
+
+    @Test fun learnedMoveIsAppliedWithoutAutoMode() {
+        val m = LearnedModel(); repeat(5) { m.train(Cats.BILLS, "AX-GYM", "membership renewal notice $it") }
+        val p = Pipeline(RuleEngine(emptyList()), cats, PeopleIndex(emptyList()), BundledClassifier(model = m), PipelineConfig(aiMode = AiMode.SUGGEST), { false }, { false })
+        val d = p.decide("AX-GYM", "membership renewal notice 99")
+        assertEquals(Cats.BILLS, d.categoryId); assertEquals(Source.AI, d.source)
     }
 }

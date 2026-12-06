@@ -43,6 +43,7 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
     var menu by remember { mutableStateOf(false) }
     var moveAll by remember { mutableStateOf(false) }
     var rowMenu by remember { mutableStateOf<MessageEntity?>(null) }
+    var pickFor by remember { mutableStateOf<MessageEntity?>(null) }
     BackHandler { vm.closeThread() }
 
     val address = messages.firstOrNull()?.sender ?: ref.address
@@ -101,7 +102,7 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (mine) 18.dp else 4.dp, bottomEnd = if (mine) 4.dp else 18.dp),
                         color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                         contentColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                        shadowElevation = 2.dp, modifier = Modifier.widthIn(max = 300.dp),
+                        shadowElevation = app.smsorganizer.ui.theme.shadowDp(2.dp), modifier = Modifier.widthIn(max = 300.dp),
                     ) {
                         Column(Modifier.combinedClickable(onClick = {}, onLongClick = { if (!masked) rowMenu = m }).padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text(if (masked) "Locked message. Unlock in the Inbox." else m.body)
@@ -119,12 +120,18 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
             text = {
                 Column {
                     TextButton(onClick = { val c = ctx.getSystemService(android.content.ClipboardManager::class.java); c?.setPrimaryClip(android.content.ClipData.newPlainText("sms", m.body)); rowMenu = null }) { Text("Copy text") }
+                    if (!m.outgoing) TextButton(onClick = { pickFor = m; rowMenu = null }) { Text("Send to list…") }
                     if (!m.outgoing) TextButton(onClick = { vm.addToOtp(m); rowMenu = null }) { Text("Add to OTPs") }
                     TextButton(onClick = { vm.trash(m); rowMenu = null }) { Text("Delete (to Trash)") }
                 }
             }, confirmButton = { TextButton(onClick = { rowMenu = null }) { Text("Close") } })
     }
+    pickFor?.let { m ->
+        AlertDialog(onDismissRequest = { pickFor = null }, title = { Text("Send to list") },
+            text = { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { cats.forEach { c -> AssistChip(onClick = { vm.move(m, c.id, always = false); pickFor = null }, label = { Text(c.name) }) } } },
+            confirmButton = { TextButton(onClick = { pickFor = null }) { Text("Cancel") } })
+    }
     if (moveAll) AlertDialog(onDismissRequest = { moveAll = false }, title = { Text("Move conversation to") },
-        text = { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { cats.forEach { c -> AssistChip(onClick = { messages.firstOrNull { !it.outgoing }?.let { f -> vm.moveSender(f, c.id) }; moveAll = false }, label = { Text(c.name) }) } } },
+        text = { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { cats.forEach { c -> AssistChip(onClick = { vm.moveConversation(messages, c.id); moveAll = false }, label = { Text(c.name) }) } } },
         confirmButton = { TextButton(onClick = { moveAll = false }) { Text("Cancel") } })
 }

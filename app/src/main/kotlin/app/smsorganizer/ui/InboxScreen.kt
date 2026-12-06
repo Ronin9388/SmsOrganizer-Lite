@@ -25,7 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.smsorganizer.data.Look
 import app.smsorganizer.data.MessageEntity
 import app.smsorganizer.domain.Section
 import app.smsorganizer.domain.SwipeAction
@@ -54,7 +53,6 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
     val selecting by vm.selecting.collectAsStateWithLifecycle()
     val picked by vm.selectedIds.collectAsStateWithLifecycle()
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
-    val ios = s.look == Look.IOS
     val sel = if (selected in tabs) selected else TabKey.New
     var pinFor by remember { mutableStateOf<MessageEntity?>(null) }
     var showAdd by remember { mutableStateOf(false) }
@@ -110,7 +108,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (ios) "Messages" else "Inbox", fontSize = if (ios) 28.sp else 22.sp, fontWeight = if (ios) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                Text("Inbox", fontSize = 22.sp, modifier = Modifier.weight(1f))
                 IconButton(onClick = { vm.showOtpList() }) { Icon(Icons.Outlined.Key, "Recent codes") }
                 IconButton(onClick = { vm.enterSelectMode() }) { Icon(Icons.Outlined.SelectAll, "Select") }
                 IconButton(onClick = { vm.composeOpen.value = true }) { Icon(Icons.Outlined.Edit, "New message") }
@@ -129,7 +127,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
         TextField(
             value = query, onValueChange = { vm.query.value = it }, singleLine = true,
             placeholder = { Text("Search on this device") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            shape = RoundedCornerShape(if (ios) 10.dp else 28.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -139,7 +137,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(tabs) { t ->
                     val on = t == sel
-                    val shape = RoundedCornerShape(if (ios) 16.dp else 20.dp)
+                    val shape = RoundedCornerShape(20.dp)
                     // Tap = open the tab. Long-press = open it and select everything in it.
                     Box {
                         Surface(shape = shape, color = if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
@@ -236,7 +234,6 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                                     photo = if (s.showPhotos) photos[m.senderCore] else null,
                                 )
                             }
-                            if (ios) HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                 }
@@ -254,6 +251,13 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
     }
     if (showMove) MoveDialog(vm, defaultOnlyThis = !s.moveWholeSender) { showMove = false }
+    val swipePick by vm.swipePick.collectAsStateWithLifecycle()
+    swipePick?.let { m ->
+        val allCats by vm.categories.collectAsStateWithLifecycle()
+        AlertDialog(onDismissRequest = { vm.swipePick.value = null }, title = { Text("Send to list") },
+            text = { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { allCats.forEach { c -> AssistChip(onClick = { vm.move(m, c.id, always = false); vm.swipePick.value = null }, label = { Text(c.name) }) } } },
+            confirmButton = { TextButton(onClick = { vm.swipePick.value = null }) { Text("Cancel") } })
+    }
     confirmDelete?.let { ids ->
         AlertDialog(onDismissRequest = { confirmDelete = null }, title = { Text("Delete for good?") },
             text = { Text("${ids.size} message${if (ids.size == 1) "" else "s"} will be erased from this app and, when this is your default SMS app, from the phone. This can't be undone.") },

@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import app.smsorganizer.data.DeviceContact
-import app.smsorganizer.data.Look
 import app.smsorganizer.data.PersonEntity
 import app.smsorganizer.data.toDomain
 import app.smsorganizer.domain.NotifyMode
@@ -51,7 +50,7 @@ fun PeopleScreen(vm: MainViewModel, actions: Actions) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp)) {
             item {
-                Text("People", fontSize = if (s.look == Look.IOS) 28.sp else 22.sp, fontWeight = if (s.look == Look.IOS) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(bottom = 4.dp))
+                Text("People", fontSize = 22.sp, modifier = Modifier.padding(bottom = 4.dp))
                 Text("People you know are approved senders, never junked, and can have their own list, notification style and PIN lock.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(q, { q = it }, label = { Text("Search people or numbers") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
                 if (allPeople.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {

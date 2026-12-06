@@ -36,7 +36,8 @@ fun WithLanguage(setting: String, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalPersian provides fa,
         LocalLayoutDirection provides if (fa) LayoutDirection.Rtl else LayoutDirection.Ltr,
-        content = content,
+        // Rebuild everything below when the language flips, so no screen keeps old text or the old layout direction until a tab change.
+        content = { androidx.compose.runtime.key(fa) { content() } },
     )
 }
 
@@ -104,11 +105,77 @@ private val patterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
     Regex("""AI has (\d+) suggestions?\. Tap a chip to accept\.""") to { m -> "هوش مصنوعی ${m.groupValues[1]} پیشنهاد دارد. برای پذیرفتن روی برچسب بزنید." },
 )
 
-fun tr(s: String): String = fa[s] ?: patterns.firstNotNullOfOrNull { (r, f) -> r.matchEntire(s)?.let(f) } ?: s
+/** Translates [s] only while the UI is Persian. For text built in code (not passed straight to Text). */
+@Composable
+fun t(s: String): String = if (LocalPersian.current) tr(s) else s
+
+private fun faDigits(s: String) = s.map { if (it in '0'..'9') '\u06F0' + (it - '0') else it }.joinToString("")
+
+fun tr(s: String): String = fa[s] ?: faMore[s] ?: morePatterns.firstNotNullOfOrNull { (r, f) -> r.matchEntire(s)?.let(f) } ?: patterns.firstNotNullOfOrNull { (r, f) -> r.matchEntire(s)?.let(f) } ?: s
+
+
+private val morePatterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
+    Regex("""Code copied\. It clears from the clipboard in (\d+) seconds\.""") to { m -> "کد کپی شد. ${m.groupValues[1]} ثانیه دیگر از کلیپ‌بورد پاک می‌شود." },
+    Regex("""Learned from (\d+) of your moves""") to { m -> "از ${m.groupValues[1]} جابه‌جایی شما یاد گرفته" },
+    Regex("""Always: (.+)""") to { m -> "همیشه: ${m.groupValues[1]}" },
+    Regex("""Sender (.+)""") to { m -> "فرستنده ${m.groupValues[1]}" },
+    Regex("""(.+): keywords""") to { m -> "${tr(m.groupValues[1])}: کلمات کلیدی" },
+    Regex("""Code: (.+)""") to { m -> "کد: ${m.groupValues[1]}" },
+    Regex("""Copy (\d+)""") to { m -> "کپی ${m.groupValues[1]}" },
+    Regex("""AI: (.+)\? (\d+)%""") to { m -> "هوشمند: ${tr(m.groupValues[1])}؟ ${m.groupValues[2]}٪" },
+    Regex("""Added (\d+) to People\.""") to { m -> "${m.groupValues[1]} مورد به افراد اضافه شد." },
+    Regex("""(.+) failed: (.*)""") to { m -> "${tr(m.groupValues[1])} ناموفق بود: ${m.groupValues[2]}" },
+    Regex("""Wrong PIN\. (\d+) more tries before a delay\.""") to { m -> "رمز اشتباه است. ${m.groupValues[1]} تلاش دیگر تا شروع تأخیر." },
+    Regex("""Too many attempts\. Try again in (\d+)s\.""") to { m -> "تلاش‌های زیاد. ${m.groupValues[1]} ثانیه دیگر دوباره امتحان کنید." },
+    Regex("""Model imported \((\d+) MB\)\. Tap Test to check it\.""") to { m -> "مدل وارد شد (${m.groupValues[1]} مگابایت). برای بررسی «آزمایش» را بزنید." },
+    Regex("""(.+) is locked""") to { m -> "${tr(m.groupValues[1])} قفل است" },
+    Regex("""Filed (\d+) people and their messages in (.+)\.""") to { m -> "${m.groupValues[1]} نفر و پیام‌هایشان در ${tr(m.groupValues[2])} گذاشته شد." },
+    Regex("""AI has (\d+) suggestions?\. Tap a chip to accept\.""") to { m -> "هوشمند ${m.groupValues[1]} پیشنهاد دارد. برای پذیرفتن روی برچسب بزنید." },
+    Regex("""(\d+) messages? will be erased from this app and, when this is your default SMS app, from the phone\. This can't be undone\.""") to { m -> "${m.groupValues[1]} پیام از این برنامه و، اگر پیش‌فرض پیامک باشد، از گوشی پاک می‌شود. این کار برگشت‌پذیر نیست." },
+    Regex("""(\d+) message\(s\) will move to (.+)\. Rules that file into this list are removed\. Messages themselves are never deleted\.""") to { m -> "${m.groupValues[1]} پیام به ${tr(m.groupValues[2])} می‌رود. قانون‌هایی که در این فهرست می‌گذارند حذف می‌شوند. خود پیام‌ها هرگز پاک نمی‌شوند." },
+    Regex("""Its messages will move to (.+)\. Rules that file into this list are removed\. Messages themselves are never deleted\.""") to { m -> "پیام‌های آن به ${tr(m.groupValues[1])} می‌روند. قانون‌هایی که در این فهرست می‌گذارند حذف می‌شوند. خود پیام‌ها هرگز پاک نمی‌شوند." },
+    Regex("""Move (.+) → (.+)""") to { m -> "انتقال ${m.groupValues[1]} ← ${tr(m.groupValues[2])}" },
+    Regex("""New list "(.+)" for (.+)""") to { m -> "فهرست تازه «${m.groupValues[1]}» برای ${m.groupValues[2]}" },
+    Regex("""Always file (.+) in (.+)""") to { m -> "همیشه ${m.groupValues[1]} را در ${tr(m.groupValues[2])} بگذار" },
+    Regex("""→ (.+)""") to { m -> "← ${tr(m.groupValues[1])}" },
+    Regex("""Recommended for it: (.+)""") to { m -> "پیشنهاد برای این گوشی: ${tr(m.groupValues[1])}" },
+    Regex("""Use the recommended mode \((.+)\)""") to { m -> "استفاده از حالت پیشنهادی (${tr(m.groupValues[1])})" },
+    Regex("""This phone: (.+)""") to { m -> "این گوشی: " + m.groupValues[1].replace(" RAM", " رم").replace(" CPU cores", " هسته پردازنده").replace("Android ", "اندروید ").replace("low-memory device", "حافظه کم") },
+    Regex("""(.+) mode never loads a model or calls an API\. Switch to Normal or Full above to use these\.""") to { m -> "حالت ${tr(m.groupValues[1])} هرگز مدلی بارگذاری نمی‌کند و API صدا نمی‌زند. برای استفاده، بالا حالت معمولی یا کامل را انتخاب کنید." },
+    Regex("""Sent: (.*)""") to { m -> "ارسال‌شده: ${m.groupValues[1]}" },
+    Regex("""Got: (.*)""") to { m -> "دریافت‌شده: ${m.groupValues[1]}" },
+    Regex("""Reviewed (\d+), (\d+) new proposal\(s\), (\d+) auto-applied, (\d+) kept on device\.(?: (\d+) still waiting\.)?(?: Stopped: (.*))?""") to { m ->
+        "${m.groupValues[1]} پیام بررسی شد، ${m.groupValues[2]} پیشنهاد تازه، ${m.groupValues[3]} اعمال خودکار، ${m.groupValues[4]} روی دستگاه ماند." +
+            (if (m.groupValues[5].isNotEmpty()) " ${m.groupValues[5]} پیام هنوز منتظر است." else "") + (if (m.groupValues[6].isNotEmpty()) " متوقف شد: ${m.groupValues[6]}" else "")
+    },
+)
+
+private val faMore: Map<String, String> = mapOf(
+    "Nothing" to "خالی", "Smart" to "هوشمند", "AI manager" to "مدیر هوش مصنوعی",
+    "Accent color" to "رنگ تأکید", "Background color" to "رنگ پس‌زمینه", "Background strength" to "شدت پس‌زمینه", "Shadow" to "سایه", "Reset colors and shadow" to "بازنشانی رنگ‌ها و سایه",
+    "Strict: no digits" to "سخت‌گیرانه: بدون رقم", "Light: 4+ digit runs" to "سبک: رشته‌های ۴ رقمی و بیشتر", "DEFAULT" to "پیش‌فرض",
+    " · left device" to " · از دستگاه خارج شد", " · stayed on device" to " · روی دستگاه ماند",
+    "Gemini (free tier)" to "جمینای (رایگان)", "Groq (free tier)" to "گروک (رایگان)", "OpenRouter (:free models)" to "اوپن‌روتر (مدل‌های رایگان)", "Local server" to "سرور محلی",
+    "mark read" to "خوانده‌شده", "not in New" to "نه در «جدید»", "passes Strict" to "عبور از سخت‌گیرانه", "normal tab" to "زبانه معمولی", "archive" to "بایگانی", "silent" to "بی‌صدا",
+    " (built-in)" to " (پیش‌فرض)", "never junk" to "هرگز هرزنامه نیست", "allow sender" to "اجازه فرستنده", "no action" to "بدون اقدام", "(deleted list)" to "(فهرست حذف‌شده)",
+    "sender" to "فرستنده", "body" to "متن پیام", "message" to "پیام",
+    "keywords" to "کلمات کلیدی", "contains" to "شامل", "starts with" to "شروع با", "equals" to "برابر با", "regex" to "الگوی پیشرفته",
+    "num starts" to "شماره شروع شود با", "num contains" to "شماره شامل", "num ends" to "شماره تمام شود با",
+    "Number starts with" to "شماره شروع شود با", "Number contains" to "شماره شامل باشد", "Number ends with" to "شماره تمام شود با",
+    "Text has any of these words" to "متن شامل هر یک از این کلمات", "Text contains" to "متن شامل", "Text starts with" to "متن شروع شود با",
+    "Digits, e.g. 0912 or 0000" to "رقم‌ها، مثلاً ۰۹۱۲ یا ۰۰۰۰", "Phrase, e.g. کد تایید شما" to "عبارت، مثلاً کد تایید شما",
+    "Quick ideas" to "پیشنهادهای سریع", "Number begins with…" to "شماره با … شروع شود", "Number has … inside" to "شماره … را در خود داشته باشد", "Message has phrase…" to "پیام این عبارت را داشته باشد…",
+    "Your words" to "کلمات شما", "Send to list" to "ارسال به فهرست", "Send to" to "ارسال به", "Send to a list…" to "ارسال به فهرست…", "Send to list…" to "ارسال به فهرست…", "Nothing to move: this chat has only messages you sent." to "چیزی برای انتقال نیست: این گفتگو فقط پیام‌های ارسالی شماست.",
+    "OTP codes" to "کدهای یک‌بارمصرف", "Bank & payments" to "بانک و پرداخت", "Bills & reminders" to "قبض و یادآوری", "Promotions" to "تبلیغات", "Word \"bank\"" to "کلمه «بانک»",
+    "Restore default lists" to "بازگرداندن فهرست‌های پیش‌فرض", "Restore default rules" to "بازگرداندن قانون‌های پیش‌فرض",
+    "Learned from your moves" to "یادگرفته از کارهای شما", "Nothing learned yet" to "هنوز چیزی یاد نگرفته", "Every time you send a message to a list, the AI learns the sender and the words, in English and Farsi, and files similar messages the same way by itself." to "هر بار پیامی را به فهرستی می‌فرستید، هوشمند فرستنده و کلمات را (فارسی و انگلیسی) یاد می‌گیرد و پیام‌های مشابه را خودش همان‌طور دسته‌بندی می‌کند.",
+    "Forget what the AI learned" to "فراموش کردن آموخته‌های هوشمند",
+    "Pass Strict" to "عبور از سخت‌گیرانه",
+)
 
 private val fa: Map<String, String> = mapOf(
     // navigation + main screens
-    "Inbox" to "صندوق پیام", "People" to "افراد", "Sorting" to "مرتب‌سازی", "AI" to "هوش مصنوعی", "Settings" to "تنظیمات",
+    "Inbox" to "صندوق پیام", "People" to "افراد", "Sorting" to "مرتب‌سازی", "AI" to "هوشمند", "Settings" to "تنظیمات",
     "Messages" to "پیام‌ها", "New" to "جدید", "Pending" to "در انتظار", "Junk" to "هرزنامه", "Junk log" to "گزارش هرزنامه", "Archive" to "بایگانی", "Trash" to "سطل زباله",
     "Personal" to "شخصی", "Finance" to "مالی", "OTPs" to "کدهای یک‌بارمصرف", "Bills" to "قبض‌ها", "Lists" to "فهرست‌ها", "Rules" to "قانون‌ها",
     "Search on this device" to "جستجو در این دستگاه", "Search people or numbers" to "جستجوی افراد یا شماره‌ها",
@@ -125,10 +192,10 @@ private val fa: Map<String, String> = mapOf(
     "Send" to "ارسال", "Copy" to "کپی", "Copy code" to "کپی کد", "Copy text" to "کپی متن", "Open chat" to "باز کردن گفتگو", "More" to "بیشتر", "Edit list" to "ویرایش فهرست",
     "Select" to "انتخاب", "Select all" to "انتخاب همه", "Selected" to "انتخاب‌شده", "Clear all shown" to "لغو انتخاب همه", "Restore" to "بازیابی", "Run" to "اجرا",
     "Mark read" to "علامت خوانده", "Mark unread" to "علامت نخوانده", "Mark as read" to "علامت‌گذاری به‌عنوان خوانده", "Mark read / unread" to "خوانده / نخوانده",
-    "Pin / unpin" to "سنجاق / برداشتن سنجاق", "Pinned" to "سنجاق‌شده", "Move to…" to "انتقال به…", "Move to a list…" to "انتقال به یک فهرست…", "Move to a list" to "انتقال به یک فهرست", "Move to" to "انتقال به",
+    "Pin / unpin" to "سنجاق / برداشتن سنجاق", "Pinned" to "سنجاق‌شده", "Move to…" to "ارسال به فهرست…", "Move to a list…" to "ارسال به فهرست…", "Move to a list" to "ارسال به فهرست", "Move to" to "ارسال به فهرست",
     "Add to OTPs" to "افزودن به کدهای یک‌بارمصرف", "Add to People" to "افزودن به افراد", "Add senders to People" to "افزودن فرستنده‌ها به افراد", "Approve senders" to "تأیید فرستنده‌ها", "Approve sender" to "تأیید فرستنده",
     "Send to Junk" to "فرستادن به هرزنامه", "Send to Junk log" to "فرستادن به گزارش هرزنامه", "Delete (to Trash)" to "حذف (به سطل زباله)", "Delete for good" to "حذف همیشگی", "Delete for good?" to "برای همیشه حذف شود؟",
-    "Archive instead" to "به‌جای آن بایگانی کن", "Move conversation to Trash" to "انتقال گفتگو به سطل زباله", "Move whole conversation to a list" to "انتقال کل گفتگو به یک فهرست", "Move conversation to" to "انتقال گفتگو به",
+    "Archive instead" to "به‌جای آن بایگانی کن", "Move conversation to Trash" to "انتقال گفتگو به سطل زباله", "Move whole conversation to a list" to "ارسال کل گفتگو به فهرست", "Move conversation to" to "ارسال گفتگو به فهرست",
     "Allow sender" to "اجازه به فرستنده", "Approve" to "تأیید", "Approve all" to "تأیید همه", "Reject" to "رد", "Always for these senders" to "همیشه برای این فرستنده‌ها", "Only these messages" to "فقط همین پیام‌ها",
     "Which list?" to "کدام فهرست؟", "Add all" to "افزودن همه", "Add all contacts" to "افزودن همه مخاطبین", "Add all contacts?" to "همه مخاطبین اضافه شوند؟", "Pick contacts" to "انتخاب مخاطبین", "Allow contacts" to "اجازه دسترسی به مخاطبین",
     "Import contacts" to "وارد کردن مخاطبین", "Add person" to "افزودن فرد", "Edit person" to "ویرایش فرد", "Delete person" to "حذف فرد", "Delete list" to "حذف فهرست", "Delete rule" to "حذف قانون", "Edit rule" to "ویرایش قانون", "New rule" to "قانون جدید",
@@ -222,7 +289,7 @@ private val fa: Map<String, String> = mapOf(
     "Diagnostics" to "عیب‌یابی", "If the app closed by itself, the reason is here" to "اگر برنامه خودش بسته شد، دلیلش اینجاست", "No crash recorded." to "خطایی ثبت نشده.", "Copy report" to "کپی گزارش", "Clear" to "پاک کردن", "Copied." to "کپی شد.",
     "Whole app" to "کل برنامه", "Lists & rules" to "فهرست‌ها و قانون‌ها", "File messages in a list…" to "گذاشتن پیام‌ها در یک فهرست…", "File in…" to "گذاشتن در…", "File people's messages" to "گذاشتن پیام‌های افراد",
     "Whose messages?" to "پیام‌های چه کسانی؟", "Everyone" to "همه", "Put them in" to "بگذار در", "File them" to "بگذار",
-    "API key (optional for local)" to "کلید API (برای محلی اختیاری)", "API key (saved, type to replace)" to "کلید API (ذخیره شده، برای تغییر بنویسید)", "Custom" to "سفارشی", "Filter" to "فیلتر", "Nothing" to "هیچ‌چیز",
+    "API key (optional for local)" to "کلید API (برای محلی اختیاری)", "API key (saved, type to replace)" to "کلید API (ذخیره شده، برای تغییر بنویسید)", "Custom" to "سفارشی", "Filter" to "فیلتر", 
     "Counts as approved in Strict Sender Control" to "در کنترل سخت‌گیرانه فرستنده، تأییدشده حساب می‌شود", "Creates a rule you can edit under Sorting" to "قانونی می‌سازد که در بخش مرتب‌سازی قابل ویرایش است", "Creates one editable rule" to "یک قانون قابل ویرایش می‌سازد",
     "Everything waits in Proposals." to "همه‌چیز در پیشنهادها منتظر می‌ماند.", "Fine-tune its behavior and keywords under Sorting." to "رفتار و کلیدواژه‌های آن را در بخش مرتب‌سازی تنظیم کنید.",
     "Highest priority wins. Yours start at 50; built-ins use 60 to 100, so raise yours to override them." to "اولویت بالاتر برنده است. قانون‌های شما از ۵۰ شروع می‌شوند و قانون‌های داخلی ۶۰ تا ۱۰۰ دارند؛ برای غلبه بر آن‌ها عدد خود را بالاتر ببرید.",

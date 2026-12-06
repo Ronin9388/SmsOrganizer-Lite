@@ -286,6 +286,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ---------- single message / swipe ----------
     fun open(m: MessageEntity) = tap(m, selected.value)
     fun approve(m: MessageEntity) = viewModelScope.launch { app.repo.approveSender(m); note.value = "Sender approved." }
+    /** A swipe set to "Send to a list" with no list chosen opens a picker for that message. */
+    val swipePick = MutableStateFlow<MessageEntity?>(null)
+
+    /** Sends a whole conversation (every received message of it) to a list. Works even when the first message is one you sent. */
+    fun moveConversation(msgs: List<MessageEntity>, to: String) = viewModelScope.launch {
+        val incoming = msgs.filter { !it.outgoing }
+        if (incoming.isEmpty()) { note.value = "Nothing to move: this chat has only messages you sent."; return@launch }
+        app.repo.moveMessages(incoming.map { it.id }, to, wholeSender = true); note.value = "Moved the whole conversation."
+    }
+
     fun move(m: MessageEntity, to: String, always: Boolean, onlyThis: Boolean = false) = viewModelScope.launch {
         app.repo.moveMessages(listOf(m.id), to, wholeSender = !onlyThis && settings.value.moveWholeSender, always = always)
         note.value = if (!onlyThis && settings.value.moveWholeSender) "Moved everything from ${contactNames.value[m.senderCore] ?: m.sender}." else "Moved."
@@ -326,7 +336,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             SwipeAction.PIN -> togglePin(m)
             SwipeAction.JUNK -> viewModelScope.launch { app.repo.junkCategoryId()?.let { app.repo.moveMessages(listOf(m.id), it, settings.value.moveWholeSender); note.value = "Sent to Junk." } }
             SwipeAction.OTP -> addToOtp(m)
-            SwipeAction.MOVE_TO_LIST -> if (listId.isNotBlank() && catMap.value.containsKey(listId)) move(m, listId, always = false) else note.value = "Pick the list for this swipe in Settings."
+            SwipeAction.MOVE_TO_LIST -> if (listId.isNotBlank() && catMap.value.containsKey(listId)) move(m, listId, always = false) else swipePick.value = m   // no list chosen for this swipe yet: ask right now instead of doing nothing
         }
     }
     fun restore(m: MessageEntity) = viewModelScope.launch { app.repo.restore(listOf(m.id)); note.value = "Restored." }
@@ -358,6 +368,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.settings.update(f)
         if (reclassify) app.repo.reclassifyAll()
     }
+    suspend fun learnedCount(): Int = app.repo.learnedCount()
     fun clearLearning() = viewModelScope.launch { app.repo.clearLearning(); note.value = "AI memory cleared." }
 
     // ---------- data upkeep ----------

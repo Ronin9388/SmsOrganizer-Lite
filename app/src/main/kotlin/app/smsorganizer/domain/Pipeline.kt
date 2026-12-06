@@ -38,13 +38,13 @@ class Pipeline(
             forced != null -> { cat = forced; confidence = 1f; source = Source.USER }
             ruleCat != null -> { cat = ruleCat; confidence = 1f; source = Source.RULE }
             personCat != null -> { cat = personCat; confidence = 1f; source = Source.PERSON }
-            person != null -> { source = Source.PERSON; confidence = 1f }
+            person != null -> { source = Source.PERSON; confidence = 1f; cats[Cats.PEOPLE]?.let { cat = it } }
             memoryCat != null -> { cat = memoryCat; confidence = 0.95f; source = Source.MEMORY }
             cfg.aiEnabled && ai != null -> {
                 val s = ai.suggest(sender, body)
                 val target = s?.categoryId?.let { cats[it] }
                 if (s != null && target != null && target.id != fallback.id) {
-                    if (cfg.aiMode == AiMode.AUTO && s.confidence >= cfg.aiThreshold) { cat = target; confidence = s.confidence; source = Source.AI }
+                    if ((cfg.aiMode == AiMode.AUTO && s.confidence >= cfg.aiThreshold) || (s.learned && s.confidence >= LEARNED_AUTO)) { cat = target; confidence = s.confidence; source = Source.AI }
                     else suggestion = s // never changes anything silently
                 }
             }
@@ -79,5 +79,10 @@ class Pipeline(
             personId = person?.id,
             suggestion = suggestion,
         )
+    }
+
+    private companion object {
+        /** What you taught it (moves you made) is applied by itself once the model is this sure; it never needs Auto mode. */
+        const val LEARNED_AUTO = 0.9f
     }
 }

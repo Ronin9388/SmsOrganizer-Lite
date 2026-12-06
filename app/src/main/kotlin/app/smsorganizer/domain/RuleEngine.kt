@@ -34,16 +34,24 @@ class RuleEngine(rules: List<Rule>) {
     }
 
     fun matches(r: Rule, sender: String, body: String): Boolean {
-        val target = if (r.field == MatchField.SENDER) sender else body
+        when (r.type) {
+            MatchType.NUM_STARTS -> return TextNorm.terms(r.pattern).any { SenderNumber.starts(sender, it) }
+            MatchType.NUM_CONTAINS -> return TextNorm.terms(r.pattern).any { SenderNumber.contains(sender, it) }
+            MatchType.NUM_ENDS -> return TextNorm.terms(r.pattern).any { SenderNumber.ends(sender, it) }
+            else -> {}
+        }
+        val raw = if (r.field == MatchField.SENDER) sender else body
+        val target = TextNorm.normalize(raw)
         return when (r.type) {
-            MatchType.KEYWORDS -> Keywords.split(r.pattern).any { target.contains(it, ignoreCase = true) }
-            MatchType.CONTAINS -> target.contains(r.pattern, ignoreCase = true)
-            MatchType.STARTS_WITH -> target.trim().startsWith(r.pattern, ignoreCase = true)
-            MatchType.EQUALS -> target.trim().equals(r.pattern.trim(), ignoreCase = true)
+            MatchType.KEYWORDS -> TextNorm.terms(r.pattern).any { target.contains(it) }
+            MatchType.CONTAINS -> TextNorm.normalize(r.pattern).let { it.isNotEmpty() && target.contains(it) }
+            MatchType.STARTS_WITH -> target.startsWith(TextNorm.normalize(r.pattern))
+            MatchType.EQUALS -> target == TextNorm.normalize(r.pattern)
             MatchType.REGEX -> {
                 val re = regexes.getOrPut(r) { compile(r.pattern) } ?: return false
-                try { re.containsMatchIn(Budgeted(target, REGEX_BUDGET)) } catch (_: IllegalStateException) { false }
+                try { re.containsMatchIn(Budgeted(raw, REGEX_BUDGET)) || re.containsMatchIn(Budgeted(target, REGEX_BUDGET)) } catch (_: IllegalStateException) { false }
             }
+            else -> false
         }
     }
 
@@ -87,11 +95,22 @@ object DefaultRules {
     fun bankRule() = Rule(name = BANK_RULE_NAME, field = MatchField.BODY, type = MatchType.KEYWORDS, pattern = "bank,\u0628\u0627\u0646\u06A9",
         categoryId = Cats.FINANCE, priority = 110, builtIn = true)
 
+    private fun k(name: String, words: String, cat: String, prio: Int) =
+        Rule(name = name, field = MatchField.BODY, type = MatchType.KEYWORDS, pattern = words, categoryId = cat, priority = prio, builtIn = true)
+
+    /** Persian wording, so the built-in lists work for Farsi messages too. Spelling variants are unified by TextNorm. */
+    fun persian(): List<Rule> = listOf(
+        k("کد یک بار مصرف", "کد تایید,کد تاییدیه,کد فعال سازی,کد ورود,کد یکبار مصرف,رمز یک بار مصرف,رمز یکبار مصرف,رمز پویا,رمز دوم,کد امنیتی,کد احراز", Cats.OTP, 100),
+        k("بانک و پرداخت", "واریز,برداشت,مانده حساب,موجودی,خرید از,انتقال وجه,پایا,ساتنا,کارت به کارت,بانک", Cats.FINANCE, 80),
+        k("قبض و یادآوری", "قبض,صورتحساب,سررسید,شناسه پرداخت,شناسه قبض,مهلت پرداخت", Cats.BILLS, 70),
+        k("تبلیغات", "تخفیف,جشنواره,فروش ویژه,هدیه,قرعه کشی,لغو 11,لغو۱۱,برنده", Cats.PROMO, 60),
+    )
+
     fun all(): List<Rule> = listOf(
         bankRule(),
         r("OTP codes", "\\b(otp|one[- ]time (password|pin)|verification code|passcode|security code|login code)\\b", Cats.OTP, 100),
         r("Bank & payments", "\\b(debited|credited|a/c|acct|avl\\.? ?bal|upi|txn|withdrawn|spent|imps|neft)\\b", Cats.FINANCE, 80),
         r("Bills & reminders", "\\b(bill|due (on|by|date)|invoice|statement|recharge|expires?|premium|emi|outstanding)\\b", Cats.BILLS, 70),
         r("Promotions", "(\\d+% ?off|\\bsale\\b|\\boffer\\b|cashback|discount|coupon|voucher|free gift|limited time|shop now|bit\\.ly|tinyurl|t&c apply|unsubscribe)", Cats.PROMO, 60),
-    )
+    ) + persian()
 }

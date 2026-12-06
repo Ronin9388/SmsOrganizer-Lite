@@ -9,7 +9,8 @@ enum class Source { RULE, PERSON, USER, USER_ONE, MEMORY, AI, DEFAULT }
 enum class SenderKind { PERSON, SHORT_CODE, ALPHANUMERIC }
 enum class MatchField { SENDER, BODY }
 /** KEYWORDS = several words separated by commas; matches when ANY of them is found. */
-enum class MatchType { KEYWORDS, CONTAINS, STARTS_WITH, EQUALS, REGEX }
+/** NUM_* match the sender's digits only (Persian digits and +98 / 0 forms are understood). */
+enum class MatchType { KEYWORDS, CONTAINS, STARTS_WITH, EQUALS, REGEX, NUM_STARTS, NUM_CONTAINS, NUM_ENDS }
 enum class NotifyMode { NORMAL, SILENT, PRIORITY }
 
 /** What swiping a message row left or right can do. Both directions are chosen in Settings. */
@@ -40,7 +41,7 @@ data class Category(
 
 object Cats {
     const val FINANCE = "finance"; const val OTP = "otp"; const val BILLS = "bills"
-    const val PERSONAL = "personal"; const val PROMO = "promo"
+    const val PERSONAL = "personal"; const val PROMO = "promo"; const val PEOPLE = "people"
 }
 
 object DefaultCategories {
@@ -49,7 +50,8 @@ object DefaultCategories {
         Category(Cats.OTP, "OTPs", "key", 3, exemptStrict = true, position = 1, builtIn = true),
         Category(Cats.BILLS, "Bills", "receipt", 1, position = 2, builtIn = true),
         Category(Cats.PERSONAL, "Personal", "person", 3, position = 3, builtIn = true),
-        Category(Cats.PROMO, "Junk", "block", 0, setOf(CatAction.LOG, CatAction.MARK_READ, CatAction.SILENCE), showInNew = false, position = 4, builtIn = true),
+        Category(Cats.PEOPLE, "People", "group", 4, position = 4, builtIn = true),
+        Category(Cats.PROMO, "Junk", "block", 0, setOf(CatAction.LOG, CatAction.MARK_READ, CatAction.SILENCE), showInNew = false, position = 5, builtIn = true),
     )
 }
 
@@ -100,7 +102,8 @@ data class PipelineConfig(
     val aiThreshold: Float = 0.9f,
 )
 
-data class Suggestion(val categoryId: String, val confidence: Float, val reason: String)
+/** [learned] = it comes from what the user did before (their corrections), so it may be applied without being in Auto mode. */
+data class Suggestion(val categoryId: String, val confidence: Float, val reason: String, val learned: Boolean = false)
 
 data class Decision(
     val categoryId: String,

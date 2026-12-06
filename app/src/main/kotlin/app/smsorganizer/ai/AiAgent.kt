@@ -37,7 +37,7 @@ class AiAgent(private val app: App) {
 
             val cats = db.categories().all().map { it.toDomain() }
             val system = AiProtocol.systemPrompt(cats)
-            val bundled = BundledClassifier(db.corrections().all().associate { it.senderCore to it.categoryId })
+            val bundled = BundledClassifier(db.corrections().all().associate { it.senderCore to it.categoryId }, if ("learn" in s.aiCaps) app.repo.learnedModel() else null, cats.map { it.id }.toSet())
             var reviewed = 0; var proposals = mined; var applied = 0; var skipped = 0
             try {
                 for (m in db.messages().aiQueue(batch)) {

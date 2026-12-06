@@ -7,7 +7,8 @@ object Extractor {
     private val due = Regex("(?i)\\bdue\\s+(?:on|by|date:?)?\\s*(\\d{1,2}[\\s/-](?:[A-Za-z]{3,9}|\\d{1,2})(?:[\\s/-]\\d{2,4})?)")
 
     /** [forceOtp]: the message was filed under OTPs by hand, so take its first 4 to 8 digit number as the code even without "OTP" wording. */
-    fun extract(body: String, forceOtp: Boolean = false): Extracted {
+    fun extract(rawBody: String, forceOtp: Boolean = false): Extracted {
+        val body = TextNorm.asciiDigits(rawBody)
         val amounts = amount.findAll(body).map { it.groupValues[1].replace(",", "") }.toList()
         val otp = if (forceOtp || otpCtx.containsMatchIn(body))
             digits.findAll(body).map { it.value }.firstOrNull { it !in amounts } else null
@@ -25,17 +26,26 @@ interface AiClassifier {
  * the user made (learned: senderCore -> categoryId). Slower, smarter engines (on-device LLM, remote API) run
  * asynchronously through ai/AiAgent and produce reviewable proposals instead.
  */
-class BundledClassifier(private val learned: Map<String, String> = emptyMap()) : AiClassifier {
+class BundledClassifier(
+    private val learned: Map<String, String> = emptyMap(),
+    /** What the user taught by moving messages (words + sender). Beats the built-in keywords once it is confident. */
+    private val model: LearnedModel? = null,
+    /** Lists that still exist; the learner never answers with a deleted list. */
+    private val allowed: Set<String>? = null,
+) : AiClassifier {
     private val keywords: Map<String, List<String>> = mapOf(
-        Cats.FINANCE to listOf("debited", "credited", "a/c", "account", "balance", "avl bal", "upi", "txn", "transaction", "withdrawn", "spent", "card ending", "payment received", "imps", "neft"),
-        Cats.BILLS to listOf("bill", "due", "invoice", "statement", "recharge", "expires", "expiry", "renew", "reminder", "emi", "premium", "outstanding"),
-        Cats.OTP to listOf("otp", "one time password", "verification code", "passcode", "do not share"),
-        Cats.PROMO to listOf("% off", "sale", "offer", "discount", "cashback", "win ", "free", "coupon", "voucher", "limited time", "hurry", "shop now", "bit.ly", "claim", "exclusive", "t&c", "unsubscribe"),
+        Cats.FINANCE to listOf("debited", "credited", "a/c", "account", "balance", "avl bal", "upi", "txn", "transaction", "withdrawn", "spent", "card ending", "payment received", "imps", "neft", "واریز", "برداشت", "مانده حساب", "موجودی", "انتقال وجه", "کارت"),
+        Cats.BILLS to listOf("bill", "due", "invoice", "statement", "recharge", "expires", "expiry", "renew", "reminder", "emi", "premium", "outstanding", "قبض", "صورتحساب", "سررسید"),
+        Cats.OTP to listOf("otp", "one time password", "verification code", "passcode", "do not share", "کد تایید", "رمز یکبار", "رمز یک بار", "رمز پویا", "کد فعال"),
+        Cats.PROMO to listOf("% off", "sale", "offer", "discount", "cashback", "win ", "free", "coupon", "voucher", "limited time", "hurry", "shop now", "bit.ly", "claim", "exclusive", "t&c", "unsubscribe", "تخفیف", "جشنواره", "فروش ویژه", "قرعه کشی", "لغو 11"),
     )
 
     override fun suggest(sender: String, body: String): Suggestion? {
-        learned[Senders.core(sender)]?.let { return Suggestion(it, 0.97f, "Matches a correction you made") }
-        val l = body.lowercase()
+        learned[Senders.core(sender)]?.takeIf { allowed == null || it in allowed }?.let { return Suggestion(it, 0.97f, "Matches a correction you made", learned = true) }
+        model?.predict(sender, body, allowed)?.let { g ->
+            if (g.confidence >= 0.8f) return Suggestion(g.categoryId, g.confidence, "Learned from ${g.examples} of your moves", learned = true)
+        }
+        val l = TextNorm.normalize(body)
         val scores = keywords.mapValues { (_, words) -> words.count { l.contains(it) } }.toMutableMap()
         if (Extractor.extract(body).amount != null) scores[Cats.FINANCE] = scores.getValue(Cats.FINANCE) + 1
         if (l.contains("http")) scores[Cats.PROMO] = scores.getValue(Cats.PROMO) + 1

@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.smsorganizer.data.Look
 import app.smsorganizer.domain.Section
 import app.smsorganizer.domain.Senders
 
@@ -22,7 +21,7 @@ private enum class Dest(val label: String, val icon: ImageVector, val section: S
     Inbox("Inbox", Icons.Outlined.Inbox, null),
     People("People", Icons.Outlined.People, Section.PEOPLE),
     Sorting("Sorting", Icons.Outlined.Tune, Section.SORTING),
-    Ai("AI", Icons.Outlined.AutoAwesome, Section.AI),
+    Ai("Smart", Icons.Outlined.AutoAwesome, Section.AI),
     Settings("Settings", Icons.Outlined.Settings, Section.SETTINGS),
 }
 
@@ -46,10 +45,18 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
             if (t != null) ThreadScreen(vm, t) else Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
-                    NavigationBar(containerColor = if (s.look == Look.IOS) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.primaryContainer) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                         Dest.entries.forEach { d ->
-                            NavigationBarItem(selected = dest == d, onClick = { dest = d }, icon = { Icon(d.icon, d.label) }, label = { Text(d.label) },
-                                colors = if (s.look == Look.IOS) NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent) else NavigationBarItemDefaults.colors())
+                            val on = dest == d
+                            val pr = MaterialTheme.colorScheme.primary
+                            // The chosen tab is clearly bold: strong filled pill, bold label, accent-coloured icon. One line so Farsi never wraps.
+                            NavigationBarItem(selected = on, onClick = { dest = d },
+                                icon = { Icon(d.icon, d.label) },
+                                label = { Text(d.label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Clip, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Normal, fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp)) },
+                                alwaysShowLabel = true,
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = pr.copy(alpha = 0.28f), selectedIconColor = pr, selectedTextColor = pr,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant))
                         }
                     }
                 },

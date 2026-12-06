@@ -35,6 +35,7 @@ import app.smsorganizer.data.MessageEntity
 import app.smsorganizer.domain.Category
 import app.smsorganizer.notify.Clip
 import app.smsorganizer.ui.theme.PersianPalette
+import app.smsorganizer.ui.theme.shadowDp
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -43,7 +44,7 @@ val ListIcons: Map<String, ImageVector> = linkedMapOf(
     "folder" to Icons.Outlined.Folder, "card" to Icons.Outlined.CreditCard, "key" to Icons.Outlined.Key, "receipt" to Icons.Outlined.Receipt,
     "person" to Icons.Outlined.Person, "block" to Icons.Outlined.Block, "star" to Icons.Outlined.Star, "work" to Icons.Outlined.Work,
     "home" to Icons.Outlined.Home, "cart" to Icons.Outlined.ShoppingCart, "plane" to Icons.Outlined.Flight, "health" to Icons.Outlined.Favorite,
-    "school" to Icons.Outlined.School, "flag" to Icons.Outlined.Flag,
+    "school" to Icons.Outlined.School, "flag" to Icons.Outlined.Flag, "group" to Icons.Outlined.Group,
 )
 
 fun iconFor(key: String): ImageVector = ListIcons[key] ?: Icons.Outlined.Folder
@@ -66,7 +67,7 @@ fun copySensitive(ctx: Context, text: String, clearSec: Int = 30) = Clip.copyCod
 
 @Composable
 fun SectionCard(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = shadowDp(3.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Column(Modifier.padding(14.dp)) {
             if (title != null) Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
             content()
@@ -78,7 +79,7 @@ fun SectionCard(title: String? = null, content: @Composable ColumnScope.() -> Un
 @Composable
 fun Group(title: String, subtitle: String? = null, startOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = shadowDp(3.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Column {
             Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

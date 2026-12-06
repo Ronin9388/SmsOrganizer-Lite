@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.smsorganizer.BuildConfig
-import app.smsorganizer.data.Look
 import app.smsorganizer.data.ProposalEntity
 import app.smsorganizer.domain.*
 import java.text.SimpleDateFormat
@@ -49,7 +48,7 @@ fun AiScreen(vm: MainViewModel, actions: Actions) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
         item {
-            Text("AI manager", fontSize = if (s.look == Look.IOS) 28.sp else 22.sp, fontWeight = if (s.look == Look.IOS) FontWeight.Bold else FontWeight.Normal)
+            Text("AI manager", fontSize = 22.sp)
             Text("It can only suggest one of four things: move a message to one of your lists, propose a new list, propose a rule, or approve a sender. It can't send, reply, forward or delete.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
 
             PerfModeCard(vm)
@@ -114,7 +113,12 @@ fun AiScreen(vm: MainViewModel, actions: Actions) {
                     vm.update(reclassify = true) { copy(pipeline = pipeline.copy(aiEnabled = on), aiCaps = if (on) aiCaps + "categorize" else aiCaps - "categorize") }
                 }
                 ToggleRow("Learn from my corrections", "Stored only in the local database", "learn" in s.aiCaps) { on -> vm.update { copy(aiCaps = if (on) aiCaps + "learn" else aiCaps - "learn") } }
-                OutlinedButton(onClick = { vm.clearLearning() }) { Text("Reset AI memory") }
+                var learnTick by remember { mutableIntStateOf(0) }
+                var learned by remember { mutableIntStateOf(0) }
+                LaunchedEffect(learnTick, s.aiCaps) { learned = vm.learnedCount() }
+                Text(if (learned == 0) "Nothing learned yet" else "Learned from $learned of your moves", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                Text("Every time you send a message to a list, the AI learns the sender and the words, in English and Farsi, and files similar messages the same way by itself.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { vm.clearLearning(); learnTick++ }) { Text("Reset AI memory") }
             }
 
             SectionCard("Engine") {
@@ -139,7 +143,7 @@ fun AiScreen(vm: MainViewModel, actions: Actions) {
         }
         items(log.take(15), key = { it.id }) { l ->
             SectionCard {
-                Text("${SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(l.ts))} · ${l.provider}" + if (l.remote) " · left device" else " · stayed on device", style = MaterialTheme.typography.labelMedium, color = if (l.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                Text("${SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(l.ts))} · ${l.provider}" + t(if (l.remote) " · left device" else " · stayed on device"), style = MaterialTheme.typography.labelMedium, color = if (l.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                 Text("Sent: ${l.sent.replace('\n', ' ')}", style = MaterialTheme.typography.bodySmall, maxLines = 3)
                 Text("Got: ${l.received.replace('\n', ' ')}", style = MaterialTheme.typography.bodySmall, maxLines = 3, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

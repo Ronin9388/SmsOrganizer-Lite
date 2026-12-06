@@ -22,6 +22,7 @@ import app.smsorganizer.data.*
 import app.smsorganizer.domain.Section
 import app.smsorganizer.domain.SwipeAction
 import app.smsorganizer.ui.theme.PersianPalette
+import app.smsorganizer.ui.theme.hueColor
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -53,15 +54,13 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
         item {
-            Text("Settings", fontSize = if (s.look == Look.IOS) 28.sp else 22.sp, fontWeight = if (s.look == Look.IOS) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(bottom = 8.dp))
+            Text("Settings", fontSize = 22.sp, modifier = Modifier.padding(bottom = 8.dp))
 
             Group("Appearance", "Theme, language, text size, rows", startOpen = true) {
                 Text("Language", style = MaterialTheme.typography.labelLarge)
                 Seg(listOf("system" to "System", "en" to "English", "fa" to "فارسی"), s.language) { l -> vm.update { copy(language = l) } }
                 Spacer(Modifier.height(10.dp))
                 Seg(listOf(ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark", ThemeMode.AUTO to "Auto"), s.themeMode) { m -> vm.update { copy(themeMode = m) } }
-                Spacer(Modifier.height(8.dp))
-                Seg(listOf(Look.ANDROID to "Android", Look.IOS to "iOS"), s.look) { l -> vm.update { copy(look = l) } }
                 Spacer(Modifier.height(12.dp))
                 Text("Text size: ${(s.fontScale * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                 Slider(value = s.fontScale, onValueChange = { v -> vm.update { copy(fontScale = (v * 20).roundToInt() / 20f) } }, valueRange = 0.8f..1.4f, steps = 11)
@@ -76,6 +75,23 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 Text("Persian color: ${active?.name ?: PersianPalette[s.persianIdx.coerceIn(0, 7)].name}", style = MaterialTheme.typography.labelLarge)
                 Slider(value = s.persianIdx.toFloat(), onValueChange = { v -> vm.update { copy(persianIdx = v.roundToInt(), activeCustomTheme = -1) } }, valueRange = 0f..7f, steps = 6)
                 Swatches(s.persianIdx) { i -> vm.update { copy(persianIdx = i, activeCustomTheme = -1) } }
+                Spacer(Modifier.height(12.dp))
+                // One slider each: drag along the colours of the rainbow. The reset button returns to the default look.
+                Text("Accent color", style = MaterialTheme.typography.labelLarge)
+                val accentNow = if (s.accentHue >= 0f) hueColor(s.accentHue, 0.72f, 0.80f) else MaterialTheme.colorScheme.primary
+                Slider(value = if (s.accentHue >= 0f) s.accentHue else 0f, onValueChange = { v -> vm.update { copy(accentHue = v, activeCustomTheme = -1) } }, valueRange = 0f..360f,
+                    colors = SliderDefaults.colors(thumbColor = accentNow, activeTrackColor = accentNow))
+                Text("Background color", style = MaterialTheme.typography.labelLarge)
+                val bgNow = if (s.bgHue >= 0f) hueColor(s.bgHue, 0.5f, 0.9f) else MaterialTheme.colorScheme.outline
+                Slider(value = if (s.bgHue >= 0f) s.bgHue else 0f, onValueChange = { v -> vm.update { copy(bgHue = v) } }, valueRange = 0f..360f,
+                    colors = SliderDefaults.colors(thumbColor = bgNow, activeTrackColor = bgNow))
+                if (s.bgHue >= 0f) {
+                    Text("Background strength", style = MaterialTheme.typography.labelLarge)
+                    Slider(value = s.bgTint, onValueChange = { v -> vm.update { copy(bgTint = v) } }, valueRange = 0f..1f)
+                }
+                Text("Shadow", style = MaterialTheme.typography.labelLarge)
+                Slider(value = s.shadow, onValueChange = { v -> vm.update { copy(shadow = v) } }, valueRange = 0f..1f)
+                TextButton(onClick = { vm.update { copy(accentHue = -1f, bgHue = -1f, bgTint = 0.5f, shadow = 0.5f) } }) { Text("Reset colors and shadow") }
                 Spacer(Modifier.height(12.dp))
                 Text("My themes", style = MaterialTheme.typography.labelLarge)
                 s.customThemes.forEachIndexed { i, t ->
@@ -129,7 +145,7 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
             Group("Security (PIN)", "Lock the app, screens and lists") {
                 if (s.pinRecord == null) {
                     Text("Add a PIN to lock the app, individual screens, lists and people. The PIN is stored only as a salted hash on this phone.", style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { showSetPin = false }, modifier = Modifier.padding(top = 8.dp)) { Text("Set PIN") }
+                    Button(onClick = { showSetPin = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Set PIN") }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { showSetPin = true }) { Text("Change") }

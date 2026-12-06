@@ -19,7 +19,7 @@ A personal SMS organizer. All parsing, categorization and filtering happen **on 
 - **OTP popup.** New codes appear in a dedicated popup (copy / open chat); any message can be added to OTPs by hand; the key button lists recent codes.
 - **Swipes.** Left and right swipes are configurable in Settings (archive, delete, read/unread, pin, junk, OTPs, move to a list).
 - **Performance modes.** Very lite, Lite, Normal, Full. The app checks the device and recommends one; Full shows a warning. The AI only handles unsorted messages from new numbers, runs when idle, and sleeps when the queue is empty. Sorted senders are routed by rules, People and sender memory without any AI.
-- **Themes.** Light/dark/auto, Android or iOS look, a Persian-color slider, and user-made themes.
+- **Themes.** Light/dark/auto, a Persian-color slider, accent/background colour and shadow sliders, and user-made themes.
 - **Privacy.** Play flavor has no INTERNET permission.
 
 ## Status (read this first)
@@ -60,8 +60,11 @@ app/src/full/AndroidManifest.xml   INTERNET, only in the full flavor
 Tabs: **New** = unseen messages. Opening one marks it seen and files it under its list. A list that opts out of New shows its unseen messages in its own tab, so nothing is ever invisible.
 
 ## Theming
-Light / Dark / Auto, an Android (Material 3) or iOS look, a slider restricted to eight Persian colors, and user-made themes
+Light / Dark / Auto, a Material 3 look, a slider restricted to eight Persian colors, accent/background colour and shadow sliders, and user-made themes
 (name + primary + accent, both from the Persian palette).
 
 ## Docs
 - `docs/PLAY_COMPLIANCE.md`: permissions, Play Console declarations, role flow, edge cases, and the review risks to know about.
+
+## Learning and number rules (v3)
+Same as the full app: the AI learns from your moves, number and phrase rules (starts with / contains / ends with, Persian digits and «کد تایید شما» work), separate People (افراد) and Personal (شخصی) lists, accent/background/shadow sliders, and no iOS look. Only the pure-Kotlin domain layer was built and tested here (46 tests); run the CI build to catch any compile error.

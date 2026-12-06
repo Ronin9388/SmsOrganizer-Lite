@@ -16,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.smsorganizer.data.Look
 import app.smsorganizer.data.RuleEntity
 import app.smsorganizer.data.toDomain
 import app.smsorganizer.domain.*
@@ -26,7 +25,7 @@ fun SortingScreen(vm: MainViewModel) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var page by remember { mutableStateOf("lists") }
     Column(Modifier.fillMaxSize()) {
-        Text("Sorting", fontSize = if (s.look == Look.IOS) 28.sp else 22.sp, fontWeight = if (s.look == Look.IOS) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(16.dp, 8.dp))
+        Text("Sorting", fontSize = 22.sp, modifier = Modifier.padding(16.dp, 8.dp))
         Box(Modifier.padding(horizontal = 16.dp)) { Seg(listOf("lists" to "Lists", "rules" to "Rules"), page) { page = it } }
         if (page == "lists") ListsPage(vm) else RulesPage(vm)
     }
@@ -69,11 +68,12 @@ private fun ListsPage(vm: MainViewModel) {
     deleting?.let { c -> DeleteListDialog(c, vm) { deleting = null } }
 }
 
+@Composable
 private fun describe(c: Category): String = buildList {
-    if (CatAction.ARCHIVE in c.actions) add("archive") else if (CatAction.LOG in c.actions) add("Junk log")
-    if (CatAction.MARK_READ in c.actions) add("mark read"); if (CatAction.SILENCE in c.actions) add("silent")
-    if (!c.showInNew) add("not in New"); if (c.exemptStrict) add("passes Strict")
-}.joinToString(" · ").ifEmpty { "normal tab" }
+    if (CatAction.ARCHIVE in c.actions) add(t("archive")) else if (CatAction.LOG in c.actions) add(t("Junk log"))
+    if (CatAction.MARK_READ in c.actions) add(t("mark read")); if (CatAction.SILENCE in c.actions) add(t("silent"))
+    if (!c.showInNew) add(t("not in New")); if (c.exemptStrict) add(t("passes Strict"))
+}.joinToString(" · ").ifEmpty { t("normal tab") }
 
 @Composable
 private fun DeleteListDialog(c: Category, vm: MainViewModel, onDismiss: () -> Unit) {
@@ -132,7 +132,7 @@ private fun RulesPage(vm: MainViewModel) {
                 SectionCard {
                     Row(Modifier.clickable { editing = r.toDomain() }, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(r.name + if (r.builtIn) " (built-in)" else "")
+                            Text(t(r.name) + if (r.builtIn) t(" (built-in)") else "")
                             Text(summary(r, cats), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(r.enabled, { vm.toggleRule(r, it) })
@@ -148,12 +148,19 @@ private fun RulesPage(vm: MainViewModel) {
     editing?.let { RuleEditor(it, vm) { editing = null } }
 }
 
+private fun matchTypeLabel(t: MatchType): String = when (t) {
+    MatchType.KEYWORDS -> "Text has any of these words"; MatchType.CONTAINS -> "Text contains"; MatchType.STARTS_WITH -> "Text starts with"
+    MatchType.EQUALS -> "equals"; MatchType.REGEX -> "regex"
+    MatchType.NUM_STARTS -> "Number starts with"; MatchType.NUM_CONTAINS -> "Number contains"; MatchType.NUM_ENDS -> "Number ends with"
+}
+
+@Composable
 private fun summary(r: RuleEntity, cats: Map<String, Category>): String {
     val action = buildList {
-        r.categoryId?.let { add("→ ${cats[it]?.name ?: "(deleted list)"}") }
-        if (r.forceKeep) add("never junk"); if (r.allowSender) add("allow sender")
-    }.joinToString(" · ").ifEmpty { "no action" }
-    return "${r.field.lowercase()} ${r.type.lowercase().replace('_', ' ')} \"${r.pattern}\" · $action · p${r.priority}"
+        r.categoryId?.let { add(t("→ ${cats[it]?.name ?: "(deleted list)"}")) }
+        if (r.forceKeep) add(t("never junk")); if (r.allowSender) add(t("allow sender"))
+    }.joinToString(" · ").ifEmpty { t("no action") }
+    return "${t(r.field.lowercase())} ${t(r.type.lowercase().replace('_', ' '))} \"${r.pattern}\" · $action · p${r.priority}"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -170,9 +177,20 @@ private fun RuleEditor(initial: Rule, vm: MainViewModel, onDismiss: () -> Unit) 
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(r.name, { r = r.copy(name = it) }, label = { Text("Name") }, singleLine = true)
                 Text("Match on", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchField.entries.forEach { f -> FilterChip(r.field == f, { r = r.copy(field = f) }, { Text(if (f == MatchField.SENDER) "Sender" else "Message") }) } }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchType.entries.forEach { t -> FilterChip(r.type == t, { r = r.copy(type = t) }, { Text(t.name.lowercase().replace('_', ' ')) }) } }
-                OutlinedTextField(r.pattern, { r = r.copy(pattern = it) }, label = { Text(if (r.type == MatchType.KEYWORDS) "Keywords, separated by commas" else "Keyword, sender ID or regex") }, singleLine = r.type != MatchType.KEYWORDS, isError = regexError != null, supportingText = { regexError?.let { Text(it) } })
+                if (r.type != MatchType.NUM_STARTS && r.type != MatchType.NUM_CONTAINS && r.type != MatchType.NUM_ENDS) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { MatchField.entries.forEach { f -> FilterChip(r.field == f, { r = r.copy(field = f) }, { Text(if (f == MatchField.SENDER) "Sender" else "Message") }) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MatchType.entries.forEach { mt ->
+                        val isNum = mt == MatchType.NUM_STARTS || mt == MatchType.NUM_CONTAINS || mt == MatchType.NUM_ENDS
+                        FilterChip(r.type == mt, { r = r.copy(type = mt, field = if (isNum) MatchField.SENDER else r.field) }, { Text(matchTypeLabel(mt)) })
+                    }
+                }
+                Text("Quick ideas", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AssistChip(onClick = { r = r.copy(type = MatchType.NUM_STARTS, field = MatchField.SENDER) }, label = { Text("Number begins with…") })
+                    AssistChip(onClick = { r = r.copy(type = MatchType.NUM_CONTAINS, field = MatchField.SENDER) }, label = { Text("Number has … inside") })
+                    AssistChip(onClick = { r = r.copy(type = MatchType.KEYWORDS, field = MatchField.BODY) }, label = { Text("Message has phrase…") })
+                }
+                OutlinedTextField(r.pattern, { r = r.copy(pattern = it) }, label = { Text(when (r.type) { MatchType.KEYWORDS -> "Keywords, separated by commas"; MatchType.NUM_STARTS, MatchType.NUM_CONTAINS, MatchType.NUM_ENDS -> "Digits, e.g. 0912 or 0000"; else -> "Keyword, sender ID or regex" }) }, singleLine = r.type != MatchType.KEYWORDS, isError = regexError != null, supportingText = { regexError?.let { Text(it) } })
                 OutlinedTextField(sample, { sample = it }, label = { Text("Test text (optional)") }, singleLine = true,
                     supportingText = { if (sample.isNotEmpty() && canSave) Text(if (RuleEngine(emptyList()).matches(r, sample, sample)) "Matches" else "Doesn't match") })
                 Text("Put matches in", style = MaterialTheme.typography.labelLarge)
