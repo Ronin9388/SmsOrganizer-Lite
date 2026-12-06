@@ -71,6 +71,8 @@
 
         <!-- "Copy code" button on code notifications; only our own PendingIntent can reach it. -->
         <receiver android:name=".notify.CopyCodeReceiver" android:exported="false" />
+        <!-- Delete / Read / Reply buttons under message notifications. -->
+        <receiver android:name=".notify.NotificationActionReceiver" android:exported="false" />
 
         <!-- Read-only mode only (full flavor, not default app): system-stored SMS is indexed, never rewritten. -->
         <receiver android:name=".sms.SmsReceivedReceiver" android:exported="true">

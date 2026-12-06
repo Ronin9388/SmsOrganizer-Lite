@@ -273,4 +273,16 @@ class DomainTest {
         val d = Pipeline(RuleEngine(emptyList()), cats, PeopleIndex(listOf(Person(id = 1, name = "Ali", numbers = listOf("+989121234567")))), null, PipelineConfig(), { false }, { false }).decide("+989121234567", "hello")
         assertEquals(Cats.PEOPLE, d.categoryId)
     }
+
+    @Test fun contentWordsSkipNumbersLinksAndFiller() {
+        val w = ContentWords.fromBody("Dear user, big jackpot winners! Claim 5000 now at http://spam.example.com/x jackpot")
+        assertTrue("jackpot" in w); assertTrue(w.none { it.startsWith("http") || it.any(Char::isDigit) }); assertTrue("dear" !in w)
+    }
+    @Test fun contentWordsPersian() {
+        val w = ContentWords.fromBody("\u0634\u0645\u0627 \u0628\u0631\u0646\u062F\u0647 \u062C\u0627\u06CC\u0632\u0647 \u0647\u0632\u0627\u0631 \u062A\u0648\u0645\u0627\u0646\u06CC \u0634\u062F\u06CC\u062F")
+        assertTrue(w.isNotEmpty()); assertTrue("\u0634\u0645\u0627" !in w)
+    }
+    @Test fun mergeKeepsExistingAndSkipsDuplicates() {
+        assertEquals("a1b2,jackpot,lottery", ContentWords.merge("a1b2,jackpot", listOf("Jackpot", "lottery")))
+    }
 }

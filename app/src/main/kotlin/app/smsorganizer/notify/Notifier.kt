@@ -9,6 +9,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.RemoteInput
+import app.smsorganizer.domain.SenderKind
+import app.smsorganizer.domain.Senders
 import app.smsorganizer.App
 import app.smsorganizer.R
 import app.smsorganizer.data.AppSettings
@@ -62,7 +65,29 @@ class Notifier(private val ctx: Context) {
             val copy = Intent(ctx, CopyCodeReceiver::class.java).putExtra(CopyCodeReceiver.EXTRA_CODE, code).putExtra(CopyCodeReceiver.EXTRA_NOTIFICATION_ID, m.id.toInt())
             b.addAction(0, "Copy code", PendingIntent.getBroadcast(ctx, m.id.toInt(), copy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
+        if (!m.locked) addButtons(b, m, st)
         nm.notify(m.id.toInt(), b.build())
+    }
+
+    private fun isFarsi(st: AppSettings) = st.language == "fa" || (st.language == "system" && java.util.Locale.getDefault().language == "fa")
+
+    private fun action(m: MessageEntity, act: String, mutable: Boolean = false) = PendingIntent.getBroadcast(
+        ctx, (m.id.toInt() * 8) + act.hashCode().and(7),
+        Intent(ctx, NotificationActionReceiver::class.java).setAction(act).putExtra(NotificationActionReceiver.EXTRA_ID, m.id),
+        PendingIntent.FLAG_UPDATE_CURRENT or (if (mutable) (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0) else PendingIntent.FLAG_IMMUTABLE),
+    )
+
+    /** Reply (inline box), Read and Delete under the message. Locked messages get none, so a locked text can't be acted on blind. */
+    private fun addButtons(b: NotificationCompat.Builder, m: MessageEntity, st: AppSettings) {
+        val fa = isFarsi(st)
+        fun l(en: String, faText: String) = if (fa) faText else en
+        if (Senders.kind(m.sender) != SenderKind.ALPHANUMERIC) {
+            val ri = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY).setLabel(l("Type a reply", "پاسخ را بنویسید")).build()
+            b.addAction(NotificationCompat.Action.Builder(0, l("Reply", "پاسخ"), action(m, NotificationActionReceiver.ACTION_REPLY, mutable = true))
+                .addRemoteInput(ri).setAllowGeneratedReplies(false).build())
+        }
+        b.addAction(0, l("Read", "خوانده شد"), action(m, NotificationActionReceiver.ACTION_READ))
+        b.addAction(0, l("Delete", "پاک شود"), action(m, NotificationActionReceiver.ACTION_DELETE))
     }
 
     private companion object { const val CH_MSG = "messages"; const val CH_OTP = "otp" }

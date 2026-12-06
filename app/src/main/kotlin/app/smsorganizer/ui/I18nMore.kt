@@ -2,6 +2,11 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    // notification buttons
+    "From deleted messages" to "از پیام‌های پاک‌شده",
+    "Junk this sender and stop notifications" to "فرستنده به هرزنامه برود و اعلان‌هایش قطع شود",
+    "Moved everything from this sender to Junk. No more notifications from it." to "همه پیام‌های این فرستنده به هرزنامه رفت. دیگر اعلانی از آن نمی‌آید.",
+    "Every message from this sender moves to Junk, new ones go there too, and no more notifications from it. You can undo it by moving them back or deleting the \"Always\" rule." to "همه پیام‌های این فرستنده به هرزنامه می‌رود، پیام‌های تازه هم همان‌جا می‌روند و دیگر اعلانی نمی‌آید. با برگرداندن پیام‌ها یا حذف قانون «همیشه» می‌توانید آن را لغو کنید.",
     // AI screen
     "Gemini (free tier)" to "Gemini (طرح رایگان)", "Groq (free tier)" to "Groq (طرح رایگان)", "OpenRouter (:free models)" to "OpenRouter (مدل‌های رایگان)",
     "Strict: no digits" to "سخت‌گیرانه: بدون رقم", "Light: 4+ digit runs" to "سبک: رشته‌های ۴ رقمی و بیشتر",

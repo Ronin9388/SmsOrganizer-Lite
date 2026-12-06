@@ -67,6 +67,7 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                         DropdownMenuItem(text = { Text("Move whole conversation to a list") }, onClick = { menu = false; moveAll = true })
                         DropdownMenuItem(text = { Text("Add to People") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.addPersonFrom(it) } })
                         DropdownMenuItem(text = { Text("Approve sender") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.approve(it) } })
+                        DropdownMenuItem(text = { Text("Junk this sender and stop notifications") }, onClick = { menu = false; junkAsk = true })
                         DropdownMenuItem(text = { Text("Move conversation to Trash") }, onClick = {
                             menu = false
                             val ids = messages.map { it.id }

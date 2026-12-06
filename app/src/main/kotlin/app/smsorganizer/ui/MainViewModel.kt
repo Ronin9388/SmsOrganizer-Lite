@@ -291,6 +291,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         note.value = if (!onlyThis && settings.value.moveWholeSender) "Moved everything from ${contactNames.value[m.senderCore] ?: m.sender}." else "Moved."
     }
     /** Moves everything from this sender, whatever the "whole sender" setting says (used by the conversation screen). */
+    /** Everything from this sender goes to Junk, stays there (editable "Always" rule) and stops notifying. */
+    fun junkSender(m: MessageEntity) = viewModelScope.launch { app.repo.junkSender(m.id); note.value = "Moved everything from this sender to Junk. No more notifications from it." }
     fun moveSender(m: MessageEntity, to: String) = viewModelScope.launch { app.repo.moveMessages(listOf(m.id), to, wholeSender = true); note.value = "Moved the whole conversation." }
     // Senders you said "not now" to this session.
     val askDismissed = MutableStateFlow<Set<String>>(emptySet())

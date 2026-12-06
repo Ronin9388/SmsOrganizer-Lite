@@ -259,6 +259,39 @@ class MessageRepository(
         return (all.firstOrNull { it.id == Cats.PROMO && it.isLogged } ?: all.firstOrNull { it.isLogged && CatAction.ARCHIVE !in it.actions } ?: all.firstOrNull { it.isLogged })?.id
     }
 
+    // ======================================================= notification buttons ==
+    /** "Delete" on a notification: the text goes to the Junk list, its typical words become a junk rule, and it is marked read. */
+    suspend fun deleteToJunk(id: Long): Boolean = withContext(Dispatchers.Default) {
+        val m = db.messages().getAll(listOf(id)).firstOrNull() ?: return@withContext false
+        val junk = junkCategoryId()
+        if (junk == null) { trash(listOf(id)); setSeen(listOf(id), true); return@withContext false }
+        moveMessages(listOf(id), junk, wholeSender = false)
+        setSeen(listOf(id), true)
+        val words = ContentWords.fromBody(m.body)
+        if (words.isNotEmpty()) {
+            val old = db.rules().all().firstOrNull { it.name == DELETED_RULE }
+            if (old != null) db.rules().update(old.copy(pattern = ContentWords.merge(old.pattern, words), categoryId = junk))
+            else db.rules().insert(Rule(name = DELETED_RULE, field = MatchField.BODY, type = MatchType.KEYWORDS, pattern = Keywords.join(words), categoryId = junk, priority = 90).toEntity())
+            reclassifyAll()
+        }
+        true
+    }
+
+    /** "Read" on a notification. */
+    suspend fun markRead(id: Long) { setSeen(listOf(id), true) }
+
+    /** Sends everything from this message's sender to Junk, keeps future messages there (editable "Always" rule) and silences them. Returns the notification ids to cancel. */
+    suspend fun junkSender(id: Long): List<Long> = withContext(Dispatchers.Default) {
+        val m = db.messages().getAll(listOf(id)).firstOrNull() ?: return@withContext emptyList()
+        val junk = junkCategoryId() ?: return@withContext emptyList()
+        moveMessages(listOf(id), junk, wholeSender = true, always = true)
+        val ids = db.messages().bySender(m.senderCore).map { it.id }
+        setSeen(ids, true)
+        ids
+    }
+
+    suspend fun message(id: Long): MessageEntity? = db.messages().getAll(listOf(id)).firstOrNull()
+
     // ----- single-message helpers kept for the existing screens -----
     suspend fun approveSender(m: MessageEntity) {
         db.approved().insert(ApprovedSender(m.senderCore, System.currentTimeMillis()))
@@ -398,5 +431,6 @@ class MessageRepository(
 
     suspend fun clearLearning() { db.corrections().clear(); forgetLessons() }
 
-    private companion object { const val DEFAULTS_VERSION = 3 }
+    companion object { private const val DEFAULTS_VERSION = 3; const val DELETED_RULE = "From deleted messages" }
+
 }
