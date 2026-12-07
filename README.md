@@ -1,8 +1,8 @@
 # SMS Organizer Lite
 
-A lighter build of SMS Organizer: no on-device AI model engine (that was most of the download size), no internet permission, one APK. Everything else is the same: messenger, sorting, OTP popup, People, Persian. Installs next to the full app (different app id).
+A lighter build of SMS Organizer Plus: no on-device AI model engine (that was most of the download size), no internet permission, one APK. Everything else is the same: messenger, sorting, OTP popup, People, Persian. Installs next to the full app (different app id).
 
-# SMS Organizer (Android, Kotlin, Jetpack Compose + Material 3)
+# SMS Organizer Lite (Android, Kotlin, Jetpack Compose + Material 3)
 
 A personal SMS organizer. All parsing, categorization and filtering happen **on the device**. The app ships
 **without the INTERNET permission**, so there is no server, cloud, or telemetry path to leak data through.
