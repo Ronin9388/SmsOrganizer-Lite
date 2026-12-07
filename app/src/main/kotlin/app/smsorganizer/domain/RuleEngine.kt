@@ -103,10 +103,17 @@ object DefaultRules {
         categoryId = Cats.FINANCE, priority = 110, builtIn = true)
 
     const val PERSIAN_OTP_RULE_NAME = "Persian code words"
+    /** "رمز یک بار مصرف" in every common spelling (with/without space, Arabic or Persian ye), plus the usual code words. */
+    val PERSIAN_OTP_WORDS: String = listOf(
+        "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F", "\u0631\u0645\u0632 \u06CC\u06A9 \u0628\u0627\u0631 \u0645\u0635\u0631\u0641", "\u0631\u0645\u0632 \u06CC\u06A9\u0628\u0627\u0631 \u0645\u0635\u0631\u0641",
+        "\u0631\u0645\u0632 \u06CC\u06A9\u0628\u0627\u0631\u0645\u0635\u0631\u0641", "\u06A9\u062F \u06CC\u06A9 \u0628\u0627\u0631 \u0645\u0635\u0631\u0641", "\u06A9\u062F \u06CC\u06A9\u0628\u0627\u0631 \u0645\u0635\u0631\u0641",
+        "\u0631\u0645\u0632 \u0639\u0628\u0648\u0631 \u06CC\u06A9 \u0628\u0627\u0631 \u0645\u0635\u0631\u0641", "\u0631\u0645\u0632 \u0639\u0628\u0648\u0631 \u06CC\u06A9\u0628\u0627\u0631 \u0645\u0635\u0631\u0641",
+        "\u0631\u0645\u0632 \u067E\u0648\u06CC\u0627", "\u06A9\u062F \u0641\u0639\u0627\u0644\u0633\u0627\u0632\u06CC", "\u06A9\u062F \u0641\u0639\u0627\u0644 \u0633\u0627\u0632\u06CC", "\u06A9\u062F \u0648\u0631\u0648\u062F", "\u0631\u0645\u0632 \u0648\u0631\u0648\u062F",
+    ).joinToString(", ")
 
     /** Texts saying "your verification code" in Persian go to OTPs. Typed as separate words, so you can add yours. */
     fun persianOtpRule() = Rule(name = PERSIAN_OTP_RULE_NAME, field = MatchField.BODY, type = MatchType.KEYWORDS,
-        pattern = "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F, \u0631\u0645\u0632 \u06CC\u06A9 \u0628\u0627\u0631 \u0645\u0635\u0631\u0641, \u0631\u0645\u0632 \u067E\u0648\u06CC\u0627, \u06A9\u062F \u0641\u0639\u0627\u0644\u0633\u0627\u0632\u06CC, \u06A9\u062F \u0648\u0631\u0648\u062F",
+        pattern = PERSIAN_OTP_WORDS,
         categoryId = Cats.OTP, priority = 105, builtIn = true)
 
     fun all(): List<Rule> = listOf(

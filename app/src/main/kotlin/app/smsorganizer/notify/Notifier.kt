@@ -61,11 +61,7 @@ class Notifier(private val ctx: Context) {
             .setPublicVersion(NotificationCompat.Builder(ctx, CH_MSG).setSmallIcon(R.drawable.ic_stat_sms).setContentTitle("New message").build())
             .setContentIntent(openIntent(m)).setAutoCancel(true)
         if (showText && !isOtp) b.setStyle(NotificationCompat.BigTextStyle().bigText(m.body))
-        if (isOtp && code != null) {
-            val copy = Intent(ctx, CopyCodeReceiver::class.java).putExtra(CopyCodeReceiver.EXTRA_CODE, code).putExtra(CopyCodeReceiver.EXTRA_NOTIFICATION_ID, m.id.toInt())
-            b.addAction(0, "Copy code", PendingIntent.getBroadcast(ctx, m.id.toInt(), copy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        }
-        if (!m.locked) addButtons(b, m, st)
+        if (!m.locked) addButtons(b, m, st, if (isOtp) code else null)
         nm.notify(m.id.toInt(), b.build())
     }
 
@@ -78,10 +74,15 @@ class Notifier(private val ctx: Context) {
     )
 
     /** Reply (inline box), Read and Junk under the message. Locked messages get none, so a locked text can't be acted on blind. */
-    private fun addButtons(b: NotificationCompat.Builder, m: MessageEntity, st: AppSettings) {
+    private fun addButtons(b: NotificationCompat.Builder, m: MessageEntity, st: AppSettings, code: String?) {
         val fa = isFarsi(st)
         fun l(en: String, faText: String) = if (fa) faText else en
-        if (Senders.kind(m.sender) != SenderKind.ALPHANUMERIC) {
+        // Android shows three buttons. A code message gets the code itself as the first button (tap = copy), then Read and Junk.
+        if (code != null) {
+            val copy = Intent(ctx, CopyCodeReceiver::class.java).putExtra(CopyCodeReceiver.EXTRA_CODE, code).putExtra(CopyCodeReceiver.EXTRA_NOTIFICATION_ID, m.id.toInt())
+            val label = if (st.otpInNotification) code else l("Copy code", "کپی کد")
+            b.addAction(0, label, PendingIntent.getBroadcast(ctx, m.id.toInt(), copy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        } else if (Senders.kind(m.sender) != SenderKind.ALPHANUMERIC) {
             val ri = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY).setLabel(l("Type a reply", "پاسخ را بنویسید")).build()
             b.addAction(NotificationCompat.Action.Builder(0, l("Reply", "پاسخ"), action(m, NotificationActionReceiver.ACTION_REPLY, mutable = true))
                 .addRemoteInput(ri).setAllowGeneratedReplies(false).build())

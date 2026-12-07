@@ -285,4 +285,12 @@ class DomainTest {
     @Test fun mergeKeepsExistingAndSkipsDuplicates() {
         assertEquals("a1b2,jackpot,lottery", ContentWords.merge("a1b2,jackpot", listOf("Jackpot", "lottery")))
     }
+
+    @Test fun oneTimePasswordPhraseInEverySpelling() {
+        val words = listOf("\u0631\u0645\u0632 \u064A\u0643 \u0628\u0627\u0631 \u0645\u0635\u0631\u0641", "\u0631\u0645\u0632 \u06CC\u06A9\u200C\u0628\u0627\u0631 \u0645\u0635\u0631\u0641", "\u0631\u0645\u0632 \u06CC\u06A9\u0628\u0627\u0631 \u0645\u0635\u0631\u0641")
+        for (w in words) {
+            val d = pipe(extra = DefaultRules.all()).decide("3000123", "$w \u0634\u0645\u0627: \u06F4\u06F8\u06F2\u06F9\u06F1\u06F7")
+            assertEquals(Cats.OTP, d.categoryId); assertEquals("482917", d.extracted.otp)
+        }
+    }
 }

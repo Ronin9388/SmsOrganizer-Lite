@@ -46,6 +46,10 @@ class MessageRepository(
             // v3: the separate People list and the Persian "verification code" rule. Added once; yours to edit or delete afterwards.
             db.categories().insertIfMissing(listOf(DefaultCategories.peopleCategory().toEntity()))
             if (db.rules().all().none { it.name == DefaultRules.PERSIAN_OTP_RULE_NAME }) db.rules().insert(DefaultRules.persianOtpRule().toEntity())
+            // v4: more spellings of "رمز یک بار مصرف". Merged into the rule you already have, so your own words and edits stay.
+            db.rules().all().firstOrNull { it.name == DefaultRules.PERSIAN_OTP_RULE_NAME }?.let { old ->
+                db.rules().update(old.copy(pattern = ContentWords.merge(old.pattern, Keywords.split(DefaultRules.PERSIAN_OTP_WORDS))))
+            }
             settings.update { copy(defaultsVersion = DEFAULTS_VERSION) }
         }
     }
@@ -431,6 +435,6 @@ class MessageRepository(
 
     suspend fun clearLearning() { db.corrections().clear(); forgetLessons() }
 
-    companion object { private const val DEFAULTS_VERSION = 3; const val DELETED_RULE = "From deleted messages" }
+    companion object { private const val DEFAULTS_VERSION = 4; const val DELETED_RULE = "From deleted messages" }
 
 }

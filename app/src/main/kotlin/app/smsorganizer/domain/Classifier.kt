@@ -1,13 +1,15 @@
 package app.smsorganizer.domain
 
 object Extractor {
-    private val otpCtx = Regex("(?i)\\b(otp|one[- ]time|verification|passcode|security code|login code|code)\\b")
-    private val digits = Regex("\\b\\d{4,8}\\b")
+    // Persian wording (after Norm.text): رمز, کد, پویا, یک بار مصرف. Digits are found even when glued to letters.
+    private val otpCtx = Regex("(?i)\\b(otp|one[- ]time|verification|passcode|security code|login code|code)\\b|\u0631\u0645\u0632|\u06A9\u062F|\u067E\u0648\u06CC\u0627|\u06CC\u06A9 ?\u0628\u0627\u0631 ?\u0645\u0635\u0631\u0641")
+    private val digits = Regex("(?<!\\d)\\d{4,8}(?!\\d)")
     private val amount = Regex("(?i)(?:rs\\.?|inr|₹|usd|\\$|eur|€)\\s?([\\d,]+(?:\\.\\d{1,2})?)")
     private val due = Regex("(?i)\\bdue\\s+(?:on|by|date:?)?\\s*(\\d{1,2}[\\s/-](?:[A-Za-z]{3,9}|\\d{1,2})(?:[\\s/-]\\d{2,4})?)")
 
     /** [forceOtp]: the message was filed under OTPs by hand, so take its first 4 to 8 digit number as the code even without "OTP" wording. */
-    fun extract(body: String, forceOtp: Boolean = false): Extracted {
+    fun extract(rawBody: String, forceOtp: Boolean = false): Extracted {
+        val body = Norm.text(rawBody)   // Persian digits become 0-9, so a code like ۱۲۳۴۵۶ is found and copies as 123456
         val amounts = amount.findAll(body).map { it.groupValues[1].replace(",", "") }.toList()
         val otp = if (forceOtp || otpCtx.containsMatchIn(body))
             digits.findAll(body).map { it.value }.firstOrNull { it !in amounts } else null
