@@ -11,7 +11,15 @@ import android.provider.Telephony
  * (see OnboardingScreen) and the app degrades gracefully when the user declines.
  */
 object DefaultSmsRole {
-    fun isDefault(ctx: Context): Boolean = Telephony.Sms.getDefaultSmsPackage(ctx) == ctx.packageName
+    /** Checks both the classic default-SMS setting and the Android 10+ role, since some phones only report one of them. */
+    fun isDefault(ctx: Context): Boolean {
+        if (Telephony.Sms.getDefaultSmsPackage(ctx) == ctx.packageName) return true
+        if (Build.VERSION.SDK_INT >= 29) {
+            val rm = ctx.getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_SMS) && rm.isRoleHeld(RoleManager.ROLE_SMS)) return true
+        }
+        return false
+    }
 
     /** Null when the role is unavailable or already held. */
     fun requestIntent(ctx: Context): Intent? =

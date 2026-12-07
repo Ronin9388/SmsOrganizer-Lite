@@ -41,6 +41,9 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
         // Until the saved settings are read, show nothing. Showing the first-steps page here was the "it goes back to first steps" bug.
         if (!loaded) { Box(Modifier.fillMaxSize()); return@Surface }
         // First steps only on the very first run. Losing SMS access later shows a banner in the Inbox instead of throwing you out.
+        // Once the app really is the default SMS app, the first-steps page has done its job: move on by itself, no Continue tap needed.
+        val acc by vm.access.collectAsStateWithLifecycle()
+        LaunchedEffect(acc.hasSmsAccess, s.onboarded) { if (acc.hasSmsAccess && !s.onboarded) vm.update { copy(onboarded = true) } }
         if (!s.onboarded) { Onboarding(vm, actions); return@Surface }
         PinGate(vm, Section.APP) {
             val t = thread
