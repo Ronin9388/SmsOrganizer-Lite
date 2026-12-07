@@ -10,7 +10,7 @@ import app.smsorganizer.sms.SmsSender
 import kotlinx.coroutines.launch
 
 /**
- * The buttons under a message notification: Delete (to Junk + learn its words), Read, Reply (inline box) and Junk sender.
+ * The buttons under a message notification: Junk (the message goes to Junk and its words are learned), Read, Reply (inline box) and Junk sender.
  * Not exported: only our own PendingIntents reach it.
  */
 class NotificationActionReceiver : BroadcastReceiver() {

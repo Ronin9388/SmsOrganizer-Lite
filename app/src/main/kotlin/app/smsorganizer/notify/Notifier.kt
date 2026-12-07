@@ -77,7 +77,7 @@ class Notifier(private val ctx: Context) {
         PendingIntent.FLAG_UPDATE_CURRENT or (if (mutable) (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0) else PendingIntent.FLAG_IMMUTABLE),
     )
 
-    /** Reply (inline box), Read and Delete under the message. Locked messages get none, so a locked text can't be acted on blind. */
+    /** Reply (inline box), Read and Junk under the message. Locked messages get none, so a locked text can't be acted on blind. */
     private fun addButtons(b: NotificationCompat.Builder, m: MessageEntity, st: AppSettings) {
         val fa = isFarsi(st)
         fun l(en: String, faText: String) = if (fa) faText else en
@@ -87,7 +87,7 @@ class Notifier(private val ctx: Context) {
                 .addRemoteInput(ri).setAllowGeneratedReplies(false).build())
         }
         b.addAction(0, l("Read", "خوانده شد"), action(m, NotificationActionReceiver.ACTION_READ))
-        b.addAction(0, l("Delete", "پاک شود"), action(m, NotificationActionReceiver.ACTION_DELETE))
+        b.addAction(0, l("Junk", "هرزنامه"), action(m, NotificationActionReceiver.ACTION_DELETE))
     }
 
     private companion object { const val CH_MSG = "messages"; const val CH_OTP = "otp" }

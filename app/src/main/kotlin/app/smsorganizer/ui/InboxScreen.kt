@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.smsorganizer.domain.Cats
 import app.smsorganizer.data.Look
 import app.smsorganizer.data.MessageEntity
 import app.smsorganizer.domain.Section
@@ -82,29 +83,23 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.clearSelection() }) { Icon(Icons.Outlined.Close, "Cancel") }
                 Text("${picked.size} selected", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+                // Only select all, pin and delete stay on the bar; everything else is under the three dots.
                 IconButton(onClick = { vm.selectAll() }) { Icon(Icons.Outlined.SelectAll, "Select all") }
                 if (inTrash || inArchive) IconButton(onClick = { vm.bulkRestore() }) { Icon(Icons.Outlined.Restore, "Restore") }
-                else {
-                    IconButton(onClick = { vm.bulkMarkRead(true) }) { Icon(Icons.Outlined.MarkEmailRead, "Mark read") }
-                    IconButton(onClick = { vm.bulkPin() }) { Icon(Icons.Outlined.PushPin, "Pin / unpin") }
-                }
+                else IconButton(onClick = { vm.bulkPin() }) { Icon(Icons.Outlined.PushPin, "Pin / unpin") }
                 if (inTrash) IconButton(onClick = { if (s.confirmDelete) confirmDelete = picked.toList() else { vm.deleteForever(picked.toList()); vm.clearSelection() } }) { Icon(Icons.Outlined.DeleteForever, "Delete for good") }
                 else IconButton(onClick = { vm.bulkTrash() }) { Icon(Icons.Outlined.Delete, "Delete (to Trash)") }
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(more, { more = false }) {
-                        if (!inArchive && !inTrash) DropdownMenuItem(text = { Text("Mark unread") }, onClick = { more = false; vm.bulkMarkRead(false) })
-                        DropdownMenuItem(text = { Text("Move to a list…") }, onClick = { more = false; showMove = true })
-                        DropdownMenuItem(text = { Text("Add to OTPs") }, onClick = { more = false; vm.bulkToOtp() })
-                        DropdownMenuItem(text = { Text("Send to Junk") }, onClick = { more = false; vm.bulkToJunk() })
-                        if (!inArchive && !inTrash) DropdownMenuItem(text = { Text("Archive") }, onClick = { more = false; vm.bulkArchive() })
-                        DropdownMenuItem(text = { Text("Add senders to People") }, onClick = { more = false; vm.bulkAddPeople() })
-                        DropdownMenuItem(text = { Text("Approve senders") }, onClick = { more = false; vm.bulkApproveSenders() })
-                        if (inArchive || inTrash) {
-                            DropdownMenuItem(text = { Text("Mark read") }, onClick = { more = false; vm.bulkMarkRead(true) })
-                            DropdownMenuItem(text = { Text("Mark unread") }, onClick = { more = false; vm.bulkMarkRead(false) })
-                        }
+                        DropdownMenuItem(text = { Text("Mark as read") }, onClick = { more = false; vm.bulkMarkRead(true) })
+                        DropdownMenuItem(text = { Text("Mark as unread") }, onClick = { more = false; vm.bulkMarkRead(false) })
+                        DropdownMenuItem(text = { Text("Move to Junk") }, onClick = { more = false; vm.bulkToJunk() })
+                        DropdownMenuItem(text = { Text("Move to OTP") }, onClick = { more = false; vm.bulkToOtp() })
+                        DropdownMenuItem(text = { Text("Move to People") }, onClick = { more = false; vm.bulkMoveTo(Cats.PEOPLE, onlyThis = !s.moveWholeSender) })
                         if (inArchive) DropdownMenuItem(text = { Text("Delete for good") }, onClick = { more = false; confirmDelete = picked.toList() })
+                        // Last: opens the picker with every list, including ones you create later, and Archive.
+                        DropdownMenuItem(text = { Text("Move to a list…") }, onClick = { more = false; showMove = true })
                     }
                 }
             }
@@ -254,7 +249,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.quickAddList(name); showAdd = false }) { Text("Add") } },
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
     }
-    if (showMove) MoveDialog(vm, defaultOnlyThis = !s.moveWholeSender) { showMove = false }
+    if (showMove) MoveDialog(vm, defaultOnlyThis = !s.moveWholeSender, canArchive = !inArchive && !inTrash) { showMove = false }
     confirmDelete?.let { ids ->
         AlertDialog(onDismissRequest = { confirmDelete = null }, title = { Text("Delete for good?") },
             text = { Text("${ids.size} message${if (ids.size == 1) "" else "s"} will be erased from this app and, when this is your default SMS app, from the phone. This can't be undone.") },
@@ -304,7 +299,7 @@ private fun SwipeRow(
 /** Move the picked messages to a list. By default everything from the same sender moves along with them. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun MoveDialog(vm: MainViewModel, defaultOnlyThis: Boolean, onDismiss: () -> Unit) {
+private fun MoveDialog(vm: MainViewModel, defaultOnlyThis: Boolean, canArchive: Boolean, onDismiss: () -> Unit) {
     val cats by vm.categories.collectAsStateWithLifecycle()
     var only by remember { mutableStateOf(defaultOnlyThis) }
     var always by remember { mutableStateOf(false) }
@@ -315,6 +310,7 @@ private fun MoveDialog(vm: MainViewModel, defaultOnlyThis: Boolean, onDismiss: (
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     cats.forEach { c -> AssistChip(onClick = { vm.bulkMoveTo(c.id, only, always); onDismiss() }, label = { Text(c.name) }) }
+                    if (canArchive) AssistChip(onClick = { vm.bulkArchive(); onDismiss() }, label = { Text("Archive") })
                 }
                 ToggleRow("Only these messages", "Off: everything from the same sender moves too", only) { only = it }
                 ToggleRow("Always for these senders", "Creates a rule you can edit under Sorting", always) { always = it }

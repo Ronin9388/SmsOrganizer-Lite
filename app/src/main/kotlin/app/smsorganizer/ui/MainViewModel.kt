@@ -277,7 +277,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { msgs.forEach { app.repo.addPersonFromMessage(it) }; note.value = "Added ${msgs.size} to People." }
     }
     fun bulkToOtp() = bulk("# added to OTPs.") { app.repo.moveMessages(it, Cats.OTP, wholeSender = false) }
-    fun bulkToJunk() = bulk("# sent to Junk.") { ids -> app.repo.junkCategoryId()?.let { app.repo.moveMessages(ids, it, wholeSender = settings.value.moveWholeSender) } }
+    fun bulkToJunk() = bulk("# sent to Junk.") { ids ->
+        val junk = app.repo.junkCategoryId()
+        if (junk == null) note.value = "There is no Junk list. Create one under Sorting."
+        else app.repo.moveMessages(ids, junk, wholeSender = settings.value.moveWholeSender)
+    }
     fun bulkApproveSenders() {
         val msgs = selectedMessages(); clearSelection()
         viewModelScope.launch { msgs.map { it.senderCore }.distinct().forEach { c -> msgs.first { it.senderCore == c }.let { app.repo.approveSender(it) } }; note.value = "Senders approved." }

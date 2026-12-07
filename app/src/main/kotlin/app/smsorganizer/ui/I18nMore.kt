@@ -7,6 +7,8 @@ internal val faMore: Map<String, String> = mapOf(
     "Junk this sender and stop notifications" to "فرستنده به هرزنامه برود و اعلان‌هایش قطع شود",
     "Moved everything from this sender to Junk. No more notifications from it." to "همه پیام‌های این فرستنده به هرزنامه رفت. دیگر اعلانی از آن نمی‌آید.",
     "Every message from this sender moves to Junk, new ones go there too, and no more notifications from it. You can undo it by moving them back or deleting the \"Always\" rule." to "همه پیام‌های این فرستنده به هرزنامه می‌رود، پیام‌های تازه هم همان‌جا می‌روند و دیگر اعلانی نمی‌آید. با برگرداندن پیام‌ها یا حذف قانون «همیشه» می‌توانید آن را لغو کنید.",
+    "Mark as read" to "علامت‌گذاری به‌عنوان خوانده‌شده", "Mark as unread" to "علامت‌گذاری به‌عنوان نخوانده", "Move to Junk" to "ارسال به هرزنامه", "Move to OTP" to "ارسال به کدهای یک‌بارمصرف", "Move to People" to "ارسال به افراد",
+    "There is no Junk list. Create one under Sorting." to "فهرست هرزنامه وجود ندارد. آن را در «مرتب‌سازی» بسازید.",
     // AI screen
     "Gemini (free tier)" to "Gemini (طرح رایگان)", "Groq (free tier)" to "Groq (طرح رایگان)", "OpenRouter (:free models)" to "OpenRouter (مدل‌های رایگان)",
     "Strict: no digits" to "سخت‌گیرانه: بدون رقم", "Light: 4+ digit runs" to "سبک: رشته‌های ۴ رقمی و بیشتر",
