@@ -42,6 +42,7 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
     var draft by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var moveAll by remember { mutableStateOf(false) }
+    var junkAsk by remember { mutableStateOf(false) }
     var rowMenu by remember { mutableStateOf<MessageEntity?>(null) }
     BackHandler { vm.closeThread() }
 
@@ -125,6 +126,10 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                 }
             }, confirmButton = { TextButton(onClick = { rowMenu = null }) { Text("Close") } })
     }
+    if (junkAsk) AlertDialog(onDismissRequest = { junkAsk = false }, title = { Text("Junk this sender and stop notifications") },
+        text = { Text("Every message from this sender moves to Junk, new ones go there too, and no more notifications from it. You can undo it by moving them back or deleting the \"Always\" rule.") },
+        confirmButton = { TextButton(onClick = { messages.firstOrNull { !it.outgoing }?.let { vm.junkSender(it) }; junkAsk = false; vm.closeThread() }) { Text("Continue") } },
+        dismissButton = { TextButton(onClick = { junkAsk = false }) { Text("Cancel") } })
     if (moveAll) AlertDialog(onDismissRequest = { moveAll = false }, title = { Text("Move conversation to") },
         text = { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { cats.forEach { c -> AssistChip(onClick = { messages.firstOrNull { !it.outgoing }?.let { f -> vm.moveSender(f, c.id) }; moveAll = false }, label = { Text(c.name) }) } } },
         confirmButton = { TextButton(onClick = { moveAll = false }) { Text("Cancel") } })
