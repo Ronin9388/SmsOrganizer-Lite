@@ -14,7 +14,7 @@ enum class NotifyMode { NORMAL, SILENT, PRIORITY }
 
 /** What swiping a message row left or right can do. Both directions are chosen in Settings. */
 enum class SwipeAction(val label: String) {
-    NONE("Nothing"), ARCHIVE("Archive"), DELETE("Delete (to Trash)"), TOGGLE_READ("Mark read / unread"),
+    NONE("Nothing"), ARCHIVE("Archive"), DELETE("Delete"), TOGGLE_READ("Mark read / unread"),
     PIN("Pin / unpin"), JUNK("Send to Junk"), OTP("Add to OTPs"), MOVE_TO_LIST("Move to a list"),
 }
 
