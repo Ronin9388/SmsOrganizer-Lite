@@ -24,11 +24,21 @@ class MainActivity : ComponentActivity() {
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.refreshAccess() }
     private val modelPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importModel(uri) }
 
+    private fun openAppInfo() {
+        runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val actions = Actions(
-            requestRole = { DefaultSmsRole.requestIntent(this)?.let { roleLauncher.launch(it) } },
+            requestRole = {
+                // If the phone won't show the role dialog (restricted sideloaded app, locked-down ROM), open the app's own settings instead of doing nothing.
+                val i = DefaultSmsRole.requestIntent(this)
+                val ok = i != null && runCatching { roleLauncher.launch(i) }.isSuccess
+                if (!ok && !DefaultSmsRole.isDefault(this)) openAppInfo()
+            },
+            openAppInfo = { openAppInfo() },
             requestPermissions = { permLauncher.launch(it) },
             pickModel = { modelPicker.launch(arrayOf("*/*")) },
         )

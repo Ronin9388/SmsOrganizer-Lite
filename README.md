@@ -65,3 +65,6 @@ Light / Dark / Auto, an Android (Material 3) or iOS look, a slider restricted to
 
 ## Docs
 - `docs/PLAY_COMPLIANCE.md`: permissions, Play Console declarations, role flow, edge cases, and the review risks to know about.
+
+## Signing (so phones with strict scanners trust the APK)
+Release APKs are signed with the public Android debug key unless you provide your own. Samsung Auto Blocker and some scanners distrust that key. To use a real key, add these four GitHub secrets (Settings > Secrets and variables > Actions): `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`. Keep the keystore safe and never change it afterwards: every update must use the same key. Switching from the debug key to a real key needs one uninstall of the old version (Android refuses to update an app with a different signature).

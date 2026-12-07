@@ -31,10 +31,23 @@ android {
         }
     }
 
+    // Real release key. Supplied by CI secrets (or local env / gradle properties); without it the build falls back to the fixed debug key above.
+    // A real key matters on phones with strict scanners (Samsung Auto Blocker etc.), which distrust the public Android debug certificate.
+    val releaseKeystore = (findProperty("RELEASE_KEYSTORE_FILE") as String?) ?: System.getenv("RELEASE_KEYSTORE_FILE")
+    val hasReleaseKey = !releaseKeystore.isNullOrBlank() && file(releaseKeystore).exists()
+    if (hasReleaseKey) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseKeystore!!)
+            storePassword = (findProperty("RELEASE_STORE_PASSWORD") as String?) ?: System.getenv("RELEASE_STORE_PASSWORD")
+            keyAlias = (findProperty("RELEASE_KEY_ALIAS") as String?) ?: System.getenv("RELEASE_KEY_ALIAS")
+            keyPassword = (findProperty("RELEASE_KEY_PASSWORD") as String?) ?: System.getenv("RELEASE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // Installable release build (signed with the fixed debug key). Much faster than a debug build: not debuggable, optimized.
-            signingConfig = signingConfigs.getByName("debug")
+            // Installable release build: not debuggable, optimized. Signed with the real release key when one is provided.
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
             isMinifyEnabled = false   // R8 is untested against the on-device AI (JNI) library, so it stays off for now
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

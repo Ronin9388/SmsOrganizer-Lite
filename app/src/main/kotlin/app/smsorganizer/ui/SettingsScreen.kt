@@ -25,7 +25,7 @@ import app.smsorganizer.ui.theme.PersianPalette
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-class Actions(val requestRole: () -> Unit, val requestPermissions: (Array<String>) -> Unit, val pickModel: () -> Unit)
+class Actions(val requestRole: () -> Unit, val requestPermissions: (Array<String>) -> Unit, val pickModel: () -> Unit, val openAppInfo: () -> Unit = {})
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

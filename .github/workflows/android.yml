@@ -23,6 +23,26 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      # Optional real signing key. Add the four secrets (see README, "Signing") and release APKs are signed with it; otherwise the fixed debug key is used.
+      - name: Prepare release key
+        env:
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+              echo "RELEASE_STORE_PASSWORD=$KS_PASS"
+              echo "RELEASE_KEY_ALIAS=$KS_ALIAS"
+              echo "RELEASE_KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}"
+            } >> "$GITHUB_ENV"
+          else
+            echo "No release key secrets: release APKs use the fixed debug key."
+          fi
+
       - name: Unit tests
         run: |
           set -o pipefail

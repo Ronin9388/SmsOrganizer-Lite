@@ -117,6 +117,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("This app isn't your default SMS app, so it can't receive or send messages.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
                     TextButton(onClick = actions.requestRole) { Text("Fix") }
+                    TextButton(onClick = actions.openAppInfo) { Text("Help") }
                 }
             }
         }

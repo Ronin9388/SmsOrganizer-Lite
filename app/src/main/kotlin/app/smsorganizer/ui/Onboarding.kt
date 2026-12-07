@@ -29,6 +29,10 @@ fun Onboarding(vm: MainViewModel, actions: Actions) {
         Button(onClick = actions.requestRole, enabled = !access.isDefault, modifier = Modifier.fillMaxWidth()) {
             Text(if (access.isDefault) "Default SMS app: done" else "Set as default SMS app")
         }
+        if (!access.isDefault) SectionCard("Can't set it as default?") {
+            Text("On some phones (Samsung, Xiaomi, Android 13 and later) an app installed from an APK is restricted. Open the app settings, tap the three dots at the top right, choose \"Allow restricted settings\", then come back and tap \"Set as default SMS app\". If the phone has Auto Blocker, turn it off while installing.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = actions.openAppInfo, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Open app settings") }
+        }
         if (BuildConfig.READ_ONLY_MODE) {
             OutlinedButton(onClick = { actions.requestPermissions(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)) }, enabled = !access.smsRead, modifier = Modifier.fillMaxWidth()) {
                 Text("Read-only mode (no default role)")
