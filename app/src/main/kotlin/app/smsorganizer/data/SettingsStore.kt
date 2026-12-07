@@ -65,6 +65,12 @@ data class AppSettings(
     val rejectToJunk: Boolean = true,
     val senderMemory: Boolean = true,
     val confirmDelete: Boolean = true,
+    /** Tabs with unread messages move to the front (Junk, Archive and Pending stay last). */
+    val tabAutoMove: Boolean = false,
+    /** Ids of tabs whose position is locked (they never move when [tabAutoMove] is on). */
+    val tabLocked: Set<String> = emptySet(),
+    /** Sender cores whose notifications you switched off from the conversation menu. */
+    val mutedSenders: Set<String> = emptySet(),
     /** Days a message stays in Trash before it is erased for good. 0 = keep until you empty it. */
     val trashDays: Int = 30,
     // ---- display ----
@@ -118,6 +124,9 @@ class SettingsStore(private val ctx: Context) {
         val wholeSender = booleanPreferencesKey("move_whole_sender"); val rejectJunk = booleanPreferencesKey("reject_to_junk")
         val memory = booleanPreferencesKey("sender_memory"); val confirmDel = booleanPreferencesKey("confirm_delete")
         val trashDays = intPreferencesKey("trash_days")
+        val tabAuto = booleanPreferencesKey("tab_auto_move")
+        val tabLock = stringSetPreferencesKey("tab_locked")
+        val muted = stringSetPreferencesKey("muted_senders")
         val preview = intPreferencesKey("preview_lines"); val names = booleanPreferencesKey("contact_names")
         val compact = booleanPreferencesKey("compact_rows"); val font = floatPreferencesKey("font_scale"); val h24 = booleanPreferencesKey("use_24h")
         val lang = stringPreferencesKey("language"); val askRep = booleanPreferencesKey("ask_repeated"); val photos = booleanPreferencesKey("show_photos")
@@ -166,6 +175,7 @@ class SettingsStore(private val ctx: Context) {
             tapOpensConversation = p[K.tapOpen] ?: d.tapOpensConversation, markReadOnOpen = p[K.readOnOpen] ?: d.markReadOnOpen,
             moveWholeSender = p[K.wholeSender] ?: d.moveWholeSender, rejectToJunk = p[K.rejectJunk] ?: d.rejectToJunk,
             senderMemory = p[K.memory] ?: d.senderMemory, confirmDelete = p[K.confirmDel] ?: d.confirmDelete, trashDays = p[K.trashDays] ?: d.trashDays,
+            tabAutoMove = p[K.tabAuto] ?: d.tabAutoMove, tabLocked = p[K.tabLock] ?: emptySet(), mutedSenders = p[K.muted] ?: emptySet(),
             previewLines = p[K.preview] ?: d.previewLines, showContactNames = p[K.names] ?: d.showContactNames,
             compactRows = p[K.compact] ?: d.compactRows, fontScale = p[K.font] ?: d.fontScale, use24Hour = p[K.h24] ?: d.use24Hour,
             language = p[K.lang] ?: d.language, askRepeated = p[K.askRep] ?: d.askRepeated, showPhotos = p[K.photos] ?: d.showPhotos,
@@ -194,6 +204,7 @@ class SettingsStore(private val ctx: Context) {
         p[K.swL] = s.swipeLeft.name; p[K.swR] = s.swipeRight.name; p[K.swLL] = s.swipeLeftList; p[K.swRL] = s.swipeRightList
         p[K.tapOpen] = s.tapOpensConversation; p[K.readOnOpen] = s.markReadOnOpen; p[K.wholeSender] = s.moveWholeSender
         p[K.rejectJunk] = s.rejectToJunk; p[K.memory] = s.senderMemory; p[K.confirmDel] = s.confirmDelete; p[K.trashDays] = s.trashDays
+        p[K.tabAuto] = s.tabAutoMove; p[K.tabLock] = s.tabLocked; p[K.muted] = s.mutedSenders
         p[K.preview] = s.previewLines; p[K.names] = s.showContactNames; p[K.compact] = s.compactRows; p[K.font] = s.fontScale; p[K.h24] = s.use24Hour
         p[K.lang] = s.language; p[K.askRep] = s.askRepeated; p[K.photos] = s.showPhotos
         p[K.notify] = s.notifyEnabled; p[K.notifyText] = s.notifyShowText; p[K.otpPop] = s.otpPopup; p[K.otpCopy] = s.otpAutoCopy

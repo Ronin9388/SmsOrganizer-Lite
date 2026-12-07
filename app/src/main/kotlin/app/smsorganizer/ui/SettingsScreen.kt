@@ -32,7 +32,7 @@ class Actions(val requestRole: () -> Unit, val requestPermissions: (Array<String
 fun <T> Seg(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { i, (v, l) ->
-            SegmentedButton(selected = v == selected, onClick = { onSelect(v) }, shape = SegmentedButtonDefaults.itemShape(i, options.size), icon = {}) { Text(l, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) }
+            SegmentedButton(selected = v == selected, onClick = { onSelect(v) }, shape = SegmentedButtonDefaults.itemShape(i, options.size), icon = {}) { Text(l, maxLines = 2, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) }
         }
     }
 }
@@ -98,7 +98,7 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
 
             PerfModeCard(vm)
 
-            Group("Messages & swipe", "Swipes, tapping, moving, trash") {
+            Group("Messages & swipe", "Swipes, tapping, moving") {
                 Text("Swipe a message to the left", style = MaterialTheme.typography.labelLarge)
                 SwipePicker(s.swipeLeft, s.swipeLeftList, cats, { a -> vm.update { copy(swipeLeft = a) } }, { id -> vm.update { copy(swipeLeftList = id) } })
                 Text("Swipe a message to the right", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 10.dp))
@@ -110,8 +110,7 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 ToggleRow("Remember where I put each sender", "Next messages from a sender you sorted go straight to that list, no AI needed", s.senderMemory) { on -> vm.update(reclassify = true) { copy(senderMemory = on) } }
                 ToggleRow("Ask where repeated messages go", "When an unsorted number writes twice or more, ask which list it belongs in", s.askRepeated) { on -> vm.update { copy(askRepeated = on) } }
                 ToggleRow("Confirm before deleting for good", null, s.confirmDelete) { on -> vm.update { copy(confirmDelete = on) } }
-                Text("Empty Trash automatically after", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
-                Seg(listOf(0 to "Never", 7 to "7 days", 30 to "30 days", 90 to "90 days"), s.trashDays) { d -> vm.update { copy(trashDays = d) } }
+                ToggleRow("Move tabs with unread messages to the front", "Lists with unread messages jump forward; Junk, Archive and Pending always stay last. Long-press a tab to lock its position.", s.tabAutoMove) { on -> vm.update { copy(tabAutoMove = on) } }
             }
 
             Group("Notifications & codes", "Alerts, code popup, clipboard") {
@@ -157,10 +156,9 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
             Group("Data", "Re-sort, import, clean up") {
                 Text("Re-sorts every message with the current lists, rules and people. In the lighter modes only the newest messages are re-sorted automatically, so use this after big changes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    OutlinedButton(onClick = { confirmResort = true }) { Text("Re-sort everything", maxLines = 1, softWrap = false) }
-                    OutlinedButton(onClick = { vm.emptyTrash() }) { Text("Empty Trash", maxLines = 1, softWrap = false) }
-                    OutlinedButton(onClick = { vm.importAgain() }) { Text("Import messages again", maxLines = 1, softWrap = false) }
-                    OutlinedButton(onClick = { vm.clearLearning() }) { Text("Reset AI memory", maxLines = 1, softWrap = false) }
+                    OutlinedButton(onClick = { confirmResort = true }) { Text("Re-sort everything") }
+                    OutlinedButton(onClick = { vm.importAgain() }) { Text("Import messages again") }
+                    OutlinedButton(onClick = { vm.clearLearning() }) { Text("Reset AI memory") }
                 }
                 note?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             }

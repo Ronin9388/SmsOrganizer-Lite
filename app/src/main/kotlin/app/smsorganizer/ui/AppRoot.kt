@@ -77,6 +77,7 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
                     dest.section?.let { PinGate(vm, it, screen) } ?: screen()
                 }
             }
+            DeleteConfirm(vm)
             if (compose) ComposeDialog(vm, actions) { vm.composeOpen.value = false }
             otp?.let { OtpPopup(vm, it) { vm.otpCurrent.value = null } }
             otpList?.let { OtpListDialog(vm, it) { vm.otpList.value = null } }

@@ -52,11 +52,20 @@ fun Text(
     overflow: TextOverflow = TextOverflow.Clip, softWrap: Boolean = true, maxLines: Int = Int.MAX_VALUE, minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null, style: TextStyle = LocalTextStyle.current,
 ) {
-    val shown = if (LocalPersian.current) tr(text) else text
+    val fa = LocalPersian.current
+    var shown = if (fa) tr(text) else text
+    var shownStyle = style
+    if (fa && style.textDirection == androidx.compose.ui.text.style.TextDirection.Unspecified) {
+        // Persian screen: a paragraph with Persian letters (or only numbers) runs right-to-left with its numbers kept together
+        // ("+98 912 345 6789", "12:30", a trailing "…"); a purely English text stays left-to-right.
+        val rtl = app.smsorganizer.domain.Bidi.isRtlParagraph(shown)
+        if (rtl) shown = app.smsorganizer.domain.Bidi.forRtl(shown)
+        shownStyle = style.copy(textDirection = if (rtl) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr)
+    }
     androidx.compose.material3.Text(
         text = shown, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
         letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow,
-        softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = style,
+        softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = shownStyle,
     )
 }
 
@@ -69,7 +78,7 @@ internal val patterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
     Regex("""Text size: (\d+)%""") to { m -> "اندازه متن: ${m.groupValues[1]}٪" },
     Regex("""Select all shown \((\d+)\)""") to { m -> "انتخاب همه موارد نمایش‌داده‌شده (${m.groupValues[1]})" },
     Regex("""(\d+) messages? moved\.""") to { m -> "${m.groupValues[1]} پیام منتقل شد." },
-    Regex("""Added (\d+) people from your contacts\.""") to { m -> "${m.groupValues[1]} نفر از مخاطبین اضافه شد." },
+    Regex("""Added (\d+) people from your contacts\.""") to { m -> "${m.groupValues[1]} نفر از مخاطبان اضافه شد." },
     Regex("""Added (\d+) people\.""") to { m -> "${m.groupValues[1]} نفر اضافه شد." },
     Regex("""Imported (\d+) messages\. Everything stays on this device\.""") to { m -> "${m.groupValues[1]} پیام وارد شد. همه‌چیز روی همین دستگاه می‌ماند." },
     Regex("""Trash emptied \((\d+)\)\.""") to { m -> "سطل زباله خالی شد (${m.groupValues[1]})." },
@@ -130,10 +139,10 @@ private fun trParts(s: String): String {
 
 internal val fa: Map<String, String> = mapOf(
     // navigation + main screens
-    "Inbox" to "صندوق پیام", "People" to "افراد", "Sorting" to "مرتب‌سازی", "AI" to "هوشمند", "Settings" to "تنظیمات",
+    "Inbox" to "صندوق پیام", "People" to "مخاطبان", "Sorting" to "مرتب‌سازی", "AI" to "هوشمند", "Settings" to "تنظیمات",
     "Messages" to "پیام‌ها", "New" to "جدید", "Pending" to "در انتظار", "Junk" to "هرزنامه", "Junk log" to "گزارش هرزنامه", "Archive" to "بایگانی", "Trash" to "سطل زباله",
     "Personal" to "شخصی", "Finance" to "مالی", "OTPs" to "کدهای یک‌بارمصرف", "Bills" to "قبض‌ها", "Lists" to "فهرست‌ها", "Rules" to "قانون‌ها",
-    "Search on this device" to "جستجو در این دستگاه", "Search people or numbers" to "جستجوی افراد یا شماره‌ها",
+    "Search on this device" to "جستجو در این دستگاه", "Search people or numbers" to "جستجوی مخاطبان یا شماره‌ها",
     "Nothing here." to "اینجا چیزی نیست.", "No matches." to "موردی پیدا نشد.", "Add list" to "افزودن فهرست", "New list" to "فهرست جدید", "New message" to "پیام جدید",
     "All unread messages. Long-press a tab to select everything in it." to "همه پیام‌های نخوانده. برای کارهای گروهی، روی یک زبانه نگه دارید.",
     "Junk: handled automatically. Swipe or select to rescue or delete." to "هرزنامه: خودکار مدیریت می‌شود. برای نجات یا حذف، بکشید یا انتخاب کنید.",
@@ -146,17 +155,17 @@ internal val fa: Map<String, String> = mapOf(
     "Cancel" to "انصراف", "Close" to "بستن", "Save" to "ذخیره", "Add" to "افزودن", "Delete" to "حذف", "Remove" to "برداشتن", "Change" to "تغییر", "Continue" to "ادامه", "Back" to "بازگشت",
     "Send" to "ارسال", "Copy" to "کپی", "Copy code" to "کپی کد", "Copy text" to "کپی متن", "Open chat" to "باز کردن گفتگو", "More" to "بیشتر", "Edit list" to "ویرایش فهرست",
     "Select" to "انتخاب", "Select all" to "انتخاب همه", "Selected" to "انتخاب‌شده", "Clear all shown" to "لغو انتخاب همه", "Restore" to "بازیابی", "Run" to "اجرا",
-    "Mark read" to "علامت خوانده", "Mark unread" to "علامت نخوانده", "Mark as read" to "علامت‌گذاری به‌عنوان خوانده", "Mark read / unread" to "خوانده / نخوانده",
-    "Pin / unpin" to "سنجاق / برداشتن سنجاق", "Pinned" to "سنجاق‌شده", "Move to…" to "انتقال به…", "Move to a list…" to "انتقال به یک فهرست…", "Move to a list" to "انتقال به یک فهرست", "Move to" to "انتقال به",
-    "Add to OTPs" to "افزودن به کدهای یک‌بارمصرف", "Add to People" to "افزودن به افراد", "Add senders to People" to "افزودن فرستنده‌ها به افراد", "Approve senders" to "تأیید فرستنده‌ها", "Approve sender" to "تأیید فرستنده",
+    "Mark read" to "علامت خوانده", "Mark unread" to "علامت نخوانده", "Mark as read" to "خوانده شده", "Mark read / unread" to "خوانده / نخوانده",
+    "Pin / unpin" to "سنجاق / برداشتن سنجاق", "Pinned" to "سنجاق‌شده", "Move to…" to "انتقال به…", "Move to a list…" to "انتقال به فهرست…", "Move to a list" to "انتقال به فهرست", "Move to" to "انتقال به",
+    "Add to OTPs" to "افزودن به کدهای یک‌بارمصرف", "Add to People" to "افزودن به مخاطبان", "Add senders to People" to "افزودن فرستنده‌ها به مخاطبان", "Approve senders" to "تأیید فرستنده‌ها", "Approve sender" to "تأیید فرستنده",
     "Send to Junk" to "فرستادن به هرزنامه", "Send to Junk log" to "فرستادن به گزارش هرزنامه", "Delete (to Trash)" to "حذف (به سطل زباله)", "Delete for good" to "حذف همیشگی", "Delete for good?" to "برای همیشه حذف شود؟",
     "Archive instead" to "به‌جای آن بایگانی کن", "Move conversation to Trash" to "انتقال گفتگو به سطل زباله", "Move whole conversation to a list" to "انتقال کل گفتگو به یک فهرست", "Move conversation to" to "انتقال گفتگو به",
     "Allow sender" to "اجازه به فرستنده", "Approve" to "تأیید", "Approve all" to "تأیید همه", "Reject" to "رد", "Always for these senders" to "همیشه برای این فرستنده‌ها", "Only these messages" to "فقط همین پیام‌ها",
-    "Which list?" to "کدام فهرست؟", "Add all" to "افزودن همه", "Add all contacts" to "افزودن همه مخاطبین", "Add all contacts?" to "همه مخاطبین اضافه شوند؟", "Pick contacts" to "انتخاب مخاطبین", "Allow contacts" to "اجازه دسترسی به مخاطبین",
-    "Import contacts" to "وارد کردن مخاطبین", "Add person" to "افزودن فرد", "Edit person" to "ویرایش فرد", "Delete person" to "حذف فرد", "Delete list" to "حذف فهرست", "Delete rule" to "حذف قانون", "Edit rule" to "ویرایش قانون", "New rule" to "قانون جدید",
+    "Which list?" to "کدام فهرست؟", "Add all" to "افزودن همه", "Add all contacts" to "افزودن همه مخاطبان", "Add all contacts?" to "همه مخاطبان اضافه شوند؟", "Pick contacts" to "انتخاب مخاطبان", "Allow contacts" to "اجازه دسترسی به مخاطبان",
+    "Import contacts" to "وارد کردن مخاطبان", "Add person" to "افزودن فرد", "Edit person" to "ویرایش فرد", "Delete person" to "حذف فرد", "Delete list" to "حذف فهرست", "Delete rule" to "حذف قانون", "Edit rule" to "ویرایش قانون", "New rule" to "قانون جدید",
     "Delete theme" to "حذف پوسته", "Create theme" to "ساخت پوسته", "My themes" to "پوسته‌های من",
     // conversation / compose
-    "To (number or contact name)" to "به (شماره یا نام مخاطب)", "Allow contacts to search by name" to "اجازه دسترسی به مخاطبین برای جستجو با نام", "No contacts found." to "مخاطبی پیدا نشد.",
+    "To (number or contact name)" to "به (شماره یا نام مخاطب)", "Allow contacts to search by name" to "اجازه دسترسی به مخاطبان برای جستجو با نام", "No contacts found." to "مخاطبی پیدا نشد.",
     "Text message" to "پیامک", "No messages yet. Write the first one below." to "هنوز پیامی نیست. اولین پیام را پایین بنویسید.", "This sender can't receive replies." to "این فرستنده امکان دریافت پاسخ ندارد.",
     "Couldn't send. Is this the default SMS app?" to "ارسال نشد. آیا این برنامه، پیام‌رسان پیش‌فرض است؟",
     // codes
@@ -164,11 +173,11 @@ internal val fa: Map<String, String> = mapOf(
     "Added to OTPs." to "به کدهای یک‌بارمصرف اضافه شد.", "Locked message" to "پیام قفل‌شده", "Locked message. Unlock in the Inbox." to "پیام قفل‌شده. از صندوق پیام قفل را باز کنید.",
     // notes
     "Moved." to "منتقل شد.", "Moved to Trash." to "به سطل زباله منتقل شد.", "Restored." to "بازیابی شد.", "Archived." to "بایگانی شد.", "Deleted for good." to "برای همیشه حذف شد.", "Sent to Junk." to "به هرزنامه فرستاده شد.",
-    "Sender approved." to "فرستنده تأیید شد.", "Senders approved." to "فرستنده‌ها تأیید شدند.", "Added to People." to "به افراد اضافه شد.", "Moved the whole conversation." to "کل گفتگو منتقل شد.", "Approved." to "تأیید شد.",
+    "Sender approved." to "فرستنده تأیید شد.", "Senders approved." to "فرستنده‌ها تأیید شدند.", "Added to People." to "به مخاطبان اضافه شد.", "Moved the whole conversation." to "کل گفتگو منتقل شد.", "Approved." to "تأیید شد.",
     "Everything re-sorted." to "همه‌چیز دوباره مرتب شد.", "Re-sorting…" to "در حال مرتب‌سازی دوباره…", "AI memory cleared." to "حافظه هوش مصنوعی پاک شد.", "All approved." to "همه تأیید شدند.",
     // settings
     "Appearance" to "ظاهر", "Light" to "روشن", "Dark" to "تیره", "Auto" to "خودکار", "Android" to "اندروید", "Text size" to "اندازه متن", "Compact rows" to "ردیف‌های فشرده",
-    "Smaller rows, more messages on screen" to "ردیف‌های کوچک‌تر، پیام‌های بیشتر در صفحه", "Show contact names" to "نمایش نام مخاطبین", "Needs the Contacts permission" to "نیاز به مجوز مخاطبین دارد",
+    "Smaller rows, more messages on screen" to "ردیف‌های کوچک‌تر، پیام‌های بیشتر در صفحه", "Show contact names" to "نمایش نام مخاطبان", "Needs the Contacts permission" to "نیاز به مجوز مخاطبان دارد",
     "24-hour clock" to "ساعت ۲۴ ساعته", "Preview lines per message" to "تعداد خط پیش‌نمایش هر پیام", "Color (Persian range)" to "رنگ (طیف ایرانی)", "Persian blue" to "آبی ایرانی", "Persian green" to "سبز ایرانی",
     "Persian indigo" to "نیلی ایرانی", "Persian orange" to "نارنجی ایرانی", "Persian pink" to "صورتی ایرانی", "Persian plum" to "آلویی ایرانی", "Persian red" to "قرمز ایرانی", "Persian rose" to "گل‌سرخی ایرانی",
     "Primary" to "اصلی", "Accent" to "تأکیدی", "Name" to "نام", "Icon" to "نماد", "Language" to "زبان", "System" to "سیستم", "English" to "English", "Persian" to "فارسی",
@@ -185,19 +194,19 @@ internal val fa: Map<String, String> = mapOf(
     "Strict Sender Control" to "کنترل سخت‌گیرانه فرستنده", "Only approved senders in the main inbox" to "فقط فرستنده‌های تأییدشده در صندوق اصلی",
     "Silence Pending notifications" to "بی‌صدا کردن اعلان‌های در انتظار", "Security (PIN)" to "امنیت (رمز)", "Set PIN" to "تنظیم رمز", "Change PIN" to "تغییر رمز", "Lock now" to "قفل کن", "Lock these parts" to "این بخش‌ها را قفل کن",
     "Relock" to "قفل دوباره", "On leave" to "هنگام خروج", "1 min" to "۱ دقیقه", "5 min" to "۵ دقیقه", "15 min" to "۱۵ دقیقه", "Hide in recent apps and block screenshots" to "پنهان در برنامه‌های اخیر و مسدود کردن عکس صفحه",
-    "Add a PIN to lock the app, individual screens, lists and people. The PIN is stored only as a salted hash on this phone." to "برای قفل کردن برنامه، صفحه‌ها، فهرست‌ها و افراد یک رمز بگذارید. رمز فقط به‌صورت هش نمک‌دار روی همین گوشی ذخیره می‌شود.",
-    "Individual lists and people have their own lock switch in their editors." to "فهرست‌ها و افراد، کلید قفل مخصوص خودشان را در ویرایشگرشان دارند.", "You'll need the PIN to get back to this screen" to "برای برگشتن به این صفحه به رمز نیاز دارید",
+    "Add a PIN to lock the app, individual screens, lists and people. The PIN is stored only as a salted hash on this phone." to "برای قفل کردن برنامه، صفحه‌ها، فهرست‌ها و مخاطبان یک رمز بگذارید. رمز فقط به‌صورت هش نمک‌دار روی همین گوشی ذخیره می‌شود.",
+    "Individual lists and people have their own lock switch in their editors." to "فهرست‌ها و مخاطبان، کلید قفل مخصوص خودشان را در ویرایشگرشان دارند.", "You'll need the PIN to get back to this screen" to "برای برگشتن به این صفحه به رمز نیاز دارید",
     "Data" to "داده‌ها", "Re-sort everything" to "مرتب‌سازی دوباره همه", "Re-sort everything?" to "همه دوباره مرتب شوند؟", "Re-sort" to "مرتب‌سازی دوباره", "Import messages again" to "وارد کردن دوباره پیام‌ها", "Reset AI memory" to "بازنشانی حافظه هوش مصنوعی",
-    "Re-sorts every message with the current lists, rules and people. In the lighter modes only the newest messages are re-sorted automatically, so use this after big changes." to "همه پیام‌ها را با فهرست‌ها، قانون‌ها و افراد فعلی دوباره مرتب می‌کند. در حالت‌های سبک‌تر فقط جدیدترین پیام‌ها خودکار مرتب می‌شوند؛ پس از تغییرات بزرگ از این گزینه استفاده کنید.",
+    "Re-sorts every message with the current lists, rules and people. In the lighter modes only the newest messages are re-sorted automatically, so use this after big changes." to "همه پیام‌ها را با فهرست‌ها، قانون‌ها و مخاطبان فعلی دوباره مرتب می‌کند. در حالت‌های سبک‌تر فقط جدیدترین پیام‌ها خودکار مرتب می‌شوند؛ پس از تغییرات بزرگ از این گزینه استفاده کنید.",
     "Messages you moved by hand, pinned, archived or deleted keep their place. It runs in the background and can take a while on a big inbox." to "پیام‌هایی که دستی منتقل، سنجاق، بایگانی یا حذف کرده‌اید سر جایشان می‌مانند. در پس‌زمینه اجرا می‌شود و در صندوق بزرگ ممکن است کمی طول بکشد.",
     "Permissions & privacy" to "مجوزها و حریم خصوصی", "Default SMS app" to "پیام‌رسان پیش‌فرض", "Required to read and receive messages" to "برای خواندن و دریافت پیام لازم است", "Active" to "فعال", "Notifications" to "اعلان‌ها",
-    "Android 13+ asks at runtime" to "اندروید ۱۳ به بالا هنگام اجرا می‌پرسد", "Contacts (optional)" to "مخاطبین (اختیاری)", "Saved contacts count as approved senders; also lets you import people" to "مخاطبین ذخیره‌شده فرستنده تأییدشده حساب می‌شوند و امکان وارد کردن افراد را می‌دهند",
+    "Android 13+ asks at runtime" to "اندروید ۱۳ به بالا هنگام اجرا می‌پرسد", "Contacts (optional)" to "مخاطبان (اختیاری)", "Saved contacts count as approved senders; also lets you import people" to "مخاطبان ذخیره‌شده فرستنده تأییدشده حساب می‌شوند و امکان وارد کردن مخاطبان را می‌دهند",
     "This build has no internet permission. Messages, rules and AI memory never leave your device." to "این نسخه مجوز اینترنت ندارد. پیام‌ها، قانون‌ها و حافظه هوش مصنوعی هرگز از دستگاه خارج نمی‌شوند.",
     "This build has internet access only for AI providers you configure and switch on. Messages are never sent anywhere else." to "این نسخه فقط برای سرویس‌دهنده‌های هوش مصنوعی که خودتان تنظیم و روشن کنید به اینترنت دسترسی دارد. پیام‌ها هرگز جای دیگری فرستاده نمی‌شوند.",
     // performance + AI
     "Performance mode" to "حالت عملکرد", "Very lite" to "بسیار سبک", "Lite" to "سبک", "Normal" to "معمولی", "Full" to "کامل", "Full mode may slow your phone" to "حالت کامل ممکن است گوشی را کند کند", "Use Full mode" to "استفاده از حالت کامل",
     "Full mode reviews many messages at once and may run while you use the phone. It can make the phone slower or warmer until it finishes. When nothing is left to sort, it goes back to sleep by itself. Use it only on a fast phone." to "حالت کامل پیام‌های زیادی را یکجا بررسی می‌کند و ممکن است هنگام استفاده از گوشی اجرا شود. تا پایان کار ممکن است گوشی کندتر یا گرم‌تر شود. وقتی چیزی برای مرتب‌سازی نماند خودش به خواب می‌رود. فقط روی گوشی سریع استفاده کنید.",
-    "No AI at all and no background work. Rules, people and what you taught it still sort. Short lists, fewest animations. For very slow phones." to "بدون هوش مصنوعی و بدون کار پس‌زمینه. قانون‌ها، افراد و آموخته‌های شما همچنان مرتب می‌کنند. فهرست‌های کوتاه و کمترین انیمیشن. برای گوشی‌های بسیار کند.",
+    "No AI at all and no background work. Rules, people and what you taught it still sort. Short lists, fewest animations. For very slow phones." to "بدون هوش مصنوعی و بدون کار پس‌زمینه. قانون‌ها، مخاطبان و آموخته‌های شما همچنان مرتب می‌کنند. فهرست‌های کوتاه و کمترین انیمیشن. برای گوشی‌های بسیار کند.",
     "Built-in keyword AI only, small batches, only while the phone is idle. For slower phones." to "فقط هوش مصنوعی کلیدواژه‌ای داخلی، دسته‌های کوچک و فقط وقتی گوشی بیکار است. برای گوشی‌های کندتر.",
     "Keyword AI plus your on-device model or API when set up. Medium batches, mostly while idle." to "هوش مصنوعی کلیدواژه‌ای به‌علاوه مدل روی دستگاه یا API در صورت تنظیم. دسته‌های متوسط، بیشتر هنگام بیکاری.",
     "Biggest batches, may run any time. Can slow the phone while it works." to "بزرگ‌ترین دسته‌ها، ممکن است هر زمان اجرا شود. هنگام کار ممکن است گوشی را کند کند.",
@@ -220,15 +229,15 @@ internal val fa: Map<String, String> = mapOf(
     "Put matches in" to "موارد منطبق را بگذار در", "Priority (higher wins)" to "اولویت (بالاتر برنده است)", "Never treat as junk" to "هرگز هرزنامه حساب نکن", "Matches" to "منطبق", "Doesn't match" to "منطبق نیست", "Test text (optional)" to "متن آزمایشی (اختیاری)",
     "Silence notifications" to "بی‌صدا کردن اعلان‌ها", "Silenced" to "بی‌صدا", "Lock with PIN" to "قفل با رمز", "Locked" to "قفل‌شده", "Pass Strict Sender Control" to "عبور از کنترل سخت‌گیرانه", "Show unseen in the New tab" to "نمایش نخوانده‌ها در زبانه جدید",
     "Hidden from main tabs, always inspectable" to "از زبانه‌های اصلی پنهان، همیشه قابل بررسی",
-    "No one yet. Add people manually or import from your contacts." to "هنوز کسی نیست. افراد را دستی اضافه کنید یا از مخاطبین وارد کنید.",
-    "People you know are approved senders, never junked, and can have their own list, notification style and PIN lock." to "افراد آشنا فرستنده تأییدشده‌اند، هرگز هرزنامه نمی‌شوند و می‌توانند فهرست، سبک اعلان و قفل رمز خودشان را داشته باشند.",
+    "No one yet. Add people manually or import from your contacts." to "هنوز کسی نیست. مخاطبان را دستی اضافه کنید یا از مخاطبان وارد کنید.",
+    "People you know are approved senders, never junked, and can have their own list, notification style and PIN lock." to "مخاطبان آشنا فرستنده تأییدشده‌اند، هرگز هرزنامه نمی‌شوند و می‌توانند فهرست، سبک اعلان و قفل رمز خودشان را داشته باشند.",
     "Numbers or sender IDs (one per line)" to "شماره‌ها یا شناسه فرستنده‌ها (هر خط یکی)", "Group" to "گروه", "Family" to "خانواده", "Friends" to "دوستان", "Work" to "کار", "VIP" to "ویژه", "Or type your own group" to "یا گروه خودتان را بنویسید",
     "File their messages in" to "پیام‌هایشان را بگذار در", "No change" to "بدون تغییر", "Note (optional)" to "یادداشت (اختیاری)", "Locked person" to "فرد قفل‌شده", "Their name and messages are masked until you unlock" to "نام و پیام‌هایشان تا باز کردن قفل پنهان است",
     "Every contact with a phone number becomes a person: an approved sender that is never junked. Numbers you already have are skipped. You can edit or delete any of them afterwards." to "هر مخاطب دارای شماره، یک فرد می‌شود: فرستنده تأییدشده‌ای که هرگز هرزنامه نمی‌شود. شماره‌هایی که از قبل دارید رد می‌شوند. بعداً می‌توانید هر کدام را ویرایش یا حذف کنید.",
     // onboarding + pin
     "Your messages, sorted on your phone" to "پیام‌های شما، مرتب‌شده روی گوشی خودتان", "Set as default SMS app" to "تنظیم به‌عنوان پیام‌رسان پیش‌فرض", "Default SMS app: done" to "پیام‌رسان پیش‌فرض: انجام شد",
-    "What we use SMS access for" to "دسترسی پیامک را برای چه به کار می‌بریم", "Allow notifications (optional)" to "اجازه اعلان‌ها (اختیاری)", "Notifications: allowed" to "اعلان‌ها: مجاز", "Contacts: allowed" to "مخاطبین: مجاز",
-    "Treat saved contacts as approved (optional)" to "مخاطبین ذخیره‌شده را تأییدشده حساب کن (اختیاری)",
+    "What we use SMS access for" to "دسترسی پیامک را برای چه به کار می‌بریم", "Allow notifications (optional)" to "اجازه اعلان‌ها (اختیاری)", "Notifications: allowed" to "اعلان‌ها: مجاز", "Contacts: allowed" to "مخاطبان: مجاز",
+    "Treat saved contacts as approved (optional)" to "مخاطبان ذخیره‌شده را تأییدشده حساب کن (اختیاری)",
     "To read and receive texts, this app needs to be your default SMS app. Everything is processed on this device. There is no internet permission, no account, and no analytics." to "برای خواندن و دریافت پیامک، این برنامه باید پیام‌رسان پیش‌فرض شما باشد. همه‌چیز روی همین دستگاه پردازش می‌شود. مجوز اینترنت، حساب کاربری و آمارگیری وجود ندارد.",
     "Without SMS access the app can't show or sort your messages. You can change this any time in Android settings." to "بدون دسترسی به پیامک، برنامه نمی‌تواند پیام‌هایتان را نشان دهد یا مرتب کند. هر زمان می‌توانید از تنظیمات اندروید تغییرش دهید.",
     "Enter PIN" to "رمز را وارد کنید", "Unlock" to "باز کردن قفل", "Unlock with your PIN to view" to "برای دیدن، با رمز قفل را باز کنید", "Tap to enter your PIN" to "برای وارد کردن رمز بزنید", "Current PIN" to "رمز فعلی",
@@ -237,12 +246,12 @@ internal val fa: Map<String, String> = mapOf(
     "There is no recovery. If you forget the PIN, the only way back in is clearing the app's data, which erases the local message database." to "بازیابی وجود ندارد. اگر رمز را فراموش کنید، تنها راه، پاک کردن داده‌های برنامه است که پایگاه داده پیام‌های محلی را پاک می‌کند.",
     // misc labels
     "All unread messages. Long-press a tab to select all, pin all and more." to "همه پیام‌های نخوانده. برای انتخاب همه، سنجاق همه و موارد دیگر روی یک زبانه نگه دارید.",
-    "Theme, language, text size, rows" to "پوسته، زبان، اندازه متن، ردیف‌ها", "Swipes, tapping, moving, trash" to "کشیدن، لمس، انتقال، سطل زباله", "Alerts, code popup, clipboard" to "اعلان‌ها، پنجره کد، کلیپ‌بورد",
+    "Theme, language, text size, rows" to "پوسته، زبان، اندازه متن، ردیف‌ها", "Swipes, tapping, moving" to "کشیدن، لمس، انتقال", "Alerts, code popup, clipboard" to "اعلان‌ها، پنجره کد، کلیپ‌بورد",
     "Hold unknown senders back" to "نگه داشتن فرستنده‌های ناشناس", "Lock the app, screens and lists" to "قفل برنامه، صفحه‌ها و فهرست‌ها", "Re-sort, import, clean up" to "مرتب‌سازی دوباره، وارد کردن، پاک‌سازی", "What this app can access" to "برنامه به چه چیزهایی دسترسی دارد",
     "Show a contact's photo instead of the list icon" to "نمایش عکس مخاطب به‌جای نماد فهرست", "When an unsorted number writes twice or more, ask which list it belongs in" to "وقتی شماره مرتب‌نشده‌ای دو بار یا بیشتر پیام می‌دهد، بپرس به کدام فهرست تعلق دارد",
     "built-in offline keywords" to "کلیدواژه‌های آفلاین داخلی", "built-in offline keywords (this mode never loads a model)" to "کلیدواژه‌های آفلاین داخلی (این حالت هرگز مدلی بارگذاری نمی‌کند)", "on-device model" to "مدل روی دستگاه",
     "Diagnostics" to "عیب‌یابی", "If the app closed by itself, the reason is here" to "اگر برنامه خودش بسته شد، دلیلش اینجاست", "No crash recorded." to "خطایی ثبت نشده.", "Copy report" to "کپی گزارش", "Clear" to "پاک کردن", "Copied." to "کپی شد.",
-    "Whole app" to "کل برنامه", "Lists & rules" to "فهرست‌ها و قانون‌ها", "File messages in a list…" to "گذاشتن پیام‌ها در یک فهرست…", "File in…" to "گذاشتن در…", "File people's messages" to "گذاشتن پیام‌های افراد",
+    "Whole app" to "کل برنامه", "Lists & rules" to "فهرست‌ها و قانون‌ها", "File messages in a list…" to "گذاشتن پیام‌ها در یک فهرست…", "File in…" to "گذاشتن در…", "File people's messages" to "گذاشتن پیام‌های مخاطبان",
     "Whose messages?" to "پیام‌های چه کسانی؟", "Everyone" to "همه", "Put them in" to "بگذار در", "File them" to "بگذار",
     "API key (optional for local)" to "کلید API (برای محلی اختیاری)", "API key (saved, type to replace)" to "کلید API (ذخیره شده، برای تغییر بنویسید)", "Custom" to "سفارشی", "Filter" to "فیلتر", "Nothing" to "خالی",
     "Counts as approved in Strict Sender Control" to "در کنترل سخت‌گیرانه فرستنده، تأییدشده حساب می‌شود", "Creates a rule you can edit under Sorting" to "قانونی می‌سازد که در بخش مرتب‌سازی قابل ویرایش است", "Creates one editable rule" to "یک قانون قابل ویرایش می‌سازد",
@@ -255,16 +264,16 @@ internal val fa: Map<String, String> = mapOf(
     "Read-only mode (no default role)" to "حالت فقط‌خواندنی (بدون نقش پیش‌فرض)", "This build can also run read-only (no default role); sideload/F-Droid only." to "این نسخه می‌تواند فقط‌خواندنی (بدون نقش پیش‌فرض) هم اجرا شود؛ فقط برای نصب مستقیم/F-Droid.",
     "This build has no internet permission, so API providers are unavailable by design. Everything above runs on your phone." to "این نسخه مجوز اینترنت ندارد، پس سرویس‌دهنده‌های API عمداً در دسترس نیستند. همه موارد بالا روی گوشی شما اجرا می‌شوند.",
     "No model imported yet. Small ones (about 0.5 to 1 GB) are plenty for sorting SMS." to "هنوز مدلی وارد نشده. مدل‌های کوچک (حدود ۰٫۵ تا ۱ گیگابایت) برای مرتب‌سازی پیامک کافی‌اند.",
-    "Always removed: links, emails, phone numbers. Never sent at all: texts from phone numbers, people you know, locked lists or people, and anything with a code." to "همیشه حذف می‌شود: پیوندها، ایمیل‌ها، شماره‌های تلفن. هرگز فرستاده نمی‌شود: پیامک شماره‌های تلفن، افراد آشنا، فهرست‌ها یا افراد قفل‌شده و هر چیزی که کد دارد.",
+    "Always removed: links, emails, phone numbers. Never sent at all: texts from phone numbers, people you know, locked lists or people, and anything with a code." to "همیشه حذف می‌شود: پیوندها، ایمیل‌ها، شماره‌های تلفن. هرگز فرستاده نمی‌شود: پیامک شماره‌های تلفن، مخاطبان آشنا، فهرست‌ها یا مخاطبان قفل‌شده و هر چیزی که کد دارد.",
     "Any OpenAI-compatible chat endpoint: a free-tier cloud API, or a server on this phone or your network (Ollama, llama.cpp, the LiteRT-LM CLI server)." to "هر نقطه اتصال گفتگوی سازگار با OpenAI: یک API ابری رایگان، یا سروری روی همین گوشی یا شبکه شما (Ollama، llama.cpp، سرور LiteRT-LM).",
     "Free tiers often let the provider keep or train on what you send. Only redacted text goes out, but read their terms first." to "طرح‌های رایگان اغلب به سرویس‌دهنده اجازه می‌دهند آنچه می‌فرستید را نگه دارد یا برای آموزش به کار ببرد. فقط متن پاک‌سازی‌شده فرستاده می‌شود، اما ابتدا شرایطشان را بخوانید.",
     "Moving a message into one of your lists is applied automatically above the confidence below. New lists, rules and approvals always wait for you." to "انتقال پیام به یکی از فهرست‌های شما بالاتر از اطمینان زیر خودکار اعمال می‌شود. فهرست‌ها، قانون‌ها و تأییدهای جدید همیشه منتظر شما می‌مانند.",
     "It can only suggest one of four things: move a message to one of your lists, propose a new list, propose a rule, or approve a sender. It can't send, reply, forward or delete." to "فقط می‌تواند یکی از چهار کار را پیشنهاد کند: انتقال پیام به یکی از فهرست‌ها، فهرست جدید، قانون جدید یا تأیید فرستنده. نمی‌تواند ارسال، پاسخ، هدایت یا حذف کند.",
     "Runs a model file on this phone with Google's LiteRT-LM, the engine behind the Google AI Edge Gallery app. Edge Gallery itself doesn't expose an API to other apps, so you import the same kind of .litertlm file (for example a small Gemma model from the LiteRT Community on Hugging Face). Nothing is sent anywhere." to "یک فایل مدل را روی همین گوشی با LiteRT-LM گوگل اجرا می‌کند. خود Edge Gallery به برنامه‌های دیگر API نمی‌دهد، پس همان نوع فایل .litertlm را وارد می‌کنید (مثلاً یک مدل کوچک Gemma). هیچ چیزی به جایی فرستاده نمی‌شود.",
     "Pick a free model from the provider's own list" to "یک مدل رایگان از فهرست خود سرویس‌دهنده انتخاب کنید",
-    "People, contacts, allow-rules and approved senders surface normally; others wait in Pending. Lists marked \"Pass Strict\" (OTPs by default) always get through." to "افراد، مخاطبین، قانون‌های اجازه و فرستنده‌های تأییدشده عادی نمایش داده می‌شوند؛ بقیه در «در انتظار» می‌مانند. فهرست‌های دارای «عبور از کنترل» (به‌طور پیش‌فرض کدها) همیشه رد می‌شوند.",
+    "People, contacts, allow-rules and approved senders surface normally; others wait in Pending. Lists marked \"Pass Strict\" (OTPs by default) always get through." to "مخاطبان، مخاطبان، قانون‌های اجازه و فرستنده‌های تأییدشده عادی نمایش داده می‌شوند؛ بقیه در «در انتظار» می‌مانند. فهرست‌های دارای «عبور از کنترل» (به‌طور پیش‌فرض کدها) همیشه رد می‌شوند.",
     "• Sorting messages into Finance, OTPs, Bills, Personal and Junk\n• Copying one-time codes with a tap\n• Filtering unknown senders if you turn on Strict Sender Control\n• Nothing else. Messages are never uploaded or shared." to "• مرتب‌سازی پیام‌ها در مالی، کدها، قبض‌ها، شخصی و هرزنامه\n• کپی کد یک‌بارمصرف با یک لمس\n• فیلتر فرستنده‌های ناشناس در صورت روشن کردن کنترل سخت‌گیرانه\n• هیچ کار دیگری. پیام‌ها هرگز بارگذاری یا به اشتراک گذاشته نمی‌شوند.",
     "Pinned messages" to "پیام‌های سنجاق‌شده", "Verification" to "تأیید", "Pin all in this tab" to "سنجاق همه در این زبانه", "Unpin all in this tab" to "برداشتن سنجاق همه", "Mark all read" to "علامت خوانده برای همه",
     "Select everything" to "انتخاب همه", "Where should these go?" to "اینها کجا بروند؟", "Not now" to "الان نه", "Show" to "نمایش", "Ask where repeated messages go" to "بپرس پیام‌های تکراری کجا بروند",
-    "Contact photos" to "عکس مخاطبین", "Search" to "جستجو", "All" to "همه", "Bubbles" to "حباب‌ها",
+    "Contact photos" to "عکس مخاطبان", "Search" to "جستجو", "All" to "همه", "Bubbles" to "حباب‌ها",
 )

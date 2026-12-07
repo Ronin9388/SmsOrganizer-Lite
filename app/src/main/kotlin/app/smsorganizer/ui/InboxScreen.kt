@@ -8,6 +8,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,7 +45,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
     val messages by vm.messages.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val newCount by vm.newCount.collectAsStateWithLifecycle()
-    val pendingCount by vm.pendingCount.collectAsStateWithLifecycle()
+    val unread by vm.unreadPerTab.collectAsStateWithLifecycle()
     val note by vm.note.collectAsStateWithLifecycle()
     val cats by vm.catMap.collectAsStateWithLifecycle()
     val names by vm.contactNames.collectAsStateWithLifecycle()
@@ -61,23 +63,19 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
     var showAdd by remember { mutableStateOf(false) }
     var showMove by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf<List<Long>?>(null) }
+    val tabState = rememberLazyListState()
+    LaunchedEffect(sel, tabs) { val i = tabs.indexOf(sel); if (i >= 0) tabState.animateScrollToItem(i) }
+    fun stepTab(by: Int) { val i = tabs.indexOf(sel); tabs.getOrNull(i + by)?.let { vm.select(it) } }
 
     BackHandler(enabled = selecting) { vm.clearSelection() }
     // A status line disappears by itself after a few seconds.
     LaunchedEffect(note) { if (note != null) { delay(5_000); if (vm.note.value == note) vm.note.value = null } }
 
-    fun label(k: TabKey) = when (k) {
-        TabKey.New -> if (newCount > 0) "New $newCount" else "New"
-        TabKey.Pending -> if (pendingCount > 0) "Pending $pendingCount" else "Pending"
-        else -> k.label()
-    }
-    val gate = when (sel) { TabKey.Junk, TabKey.Archive, TabKey.Trash -> Section.JUNK_LOG; TabKey.Pending -> Section.PENDING; else -> null }
-    val inTrash = sel == TabKey.Trash
+    val gate = when (sel) { TabKey.Junk, TabKey.Archive -> Section.JUNK_LOG; TabKey.Pending -> Section.PENDING; else -> null }
     val inArchive = sel == TabKey.Archive
     val previewLines = if (s.previewLines > 0) s.previewLines else perf.previewLines
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().tabSwipe(onNext = { stepTab(1) }, onPrevious = { stepTab(-1) })) {
         if (selecting) {
             // ---- selection bar: select all + the actions for the picked messages ----
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -85,21 +83,18 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                 Text("${picked.size} selected", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
                 // Only select all, pin and delete stay on the bar; everything else is under the three dots.
                 IconButton(onClick = { vm.selectAll() }) { Icon(Icons.Outlined.SelectAll, "Select all") }
-                if (inTrash || inArchive) IconButton(onClick = { vm.bulkRestore() }) { Icon(Icons.Outlined.Restore, "Restore") }
+                if (inArchive) IconButton(onClick = { vm.bulkRestore() }) { Icon(Icons.Outlined.Restore, "Restore") }
                 else IconButton(onClick = { vm.bulkPin() }) { Icon(Icons.Outlined.PushPin, "Pin / unpin") }
-                if (inTrash) IconButton(onClick = { if (s.confirmDelete) confirmDelete = picked.toList() else { vm.deleteForever(picked.toList()); vm.clearSelection() } }) { Icon(Icons.Outlined.DeleteForever, "Delete for good") }
-                else IconButton(onClick = { vm.bulkTrash() }) { Icon(Icons.Outlined.Delete, "Delete (to Trash)") }
+                IconButton(onClick = { vm.bulkDelete() }) { Icon(Icons.Outlined.Delete, "Delete") }
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Outlined.MoreVert, "More") }
-                    DropdownMenu(more, { more = false }) {
+                    DropdownMenu(more, { more = false }, modifier = Modifier.widthIn(min = 180.dp, max = 300.dp)) {
                         DropdownMenuItem(text = { Text("Mark as read") }, onClick = { more = false; vm.bulkMarkRead(true) })
                         DropdownMenuItem(text = { Text("Mark as unread") }, onClick = { more = false; vm.bulkMarkRead(false) })
                         DropdownMenuItem(text = { Text("Move to Junk") }, onClick = { more = false; vm.bulkToJunk() })
-                        DropdownMenuItem(text = { Text("Move to OTP") }, onClick = { more = false; vm.bulkToOtp() })
                         DropdownMenuItem(text = { Text("Move to People") }, onClick = { more = false; vm.bulkMoveTo(Cats.PEOPLE, onlyThis = !s.moveWholeSender) })
-                        if (inArchive) DropdownMenuItem(text = { Text("Delete for good") }, onClick = { more = false; confirmDelete = picked.toList() })
                         // Last: opens the picker with every list, including ones you create later, and Archive.
-                        DropdownMenuItem(text = { Text("Move to a list…") }, onClick = { more = false; showMove = true })
+                        DropdownMenuItem(text = { Text("Move conversation to…") }, onClick = { more = false; showMove = true })
                     }
                 }
             }
@@ -132,7 +127,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(Modifier.weight(1f), state = tabState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(tabs) { t ->
                     val on = t == sel
                     val shape = RoundedCornerShape(if (ios) 16.dp else 20.dp)
@@ -142,13 +137,30 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                             contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                             border = if (on) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.clip(shape).combinedClickable(onClick = { vm.select(t) }, onLongClick = { tabMenu = t })) {
-                            Text(label(t), maxLines = 1, softWrap = false, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(t.label(), maxLines = 1, softWrap = false, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, style = MaterialTheme.typography.labelLarge)
+                                val n = unread[t.id()] ?: 0
+                                if (n > 0) {
+                                    Spacer(Modifier.width(6.dp))
+                                    // Unread counter: filled circle that contrasts with the tab, so it reads on both selected and unselected tabs.
+                                    Surface(shape = CircleShape, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                        contentColor = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary) {
+                                        Text(if (n > 99) "99+" else n.toString(), maxLines = 1, softWrap = false, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
+                                    }
+                                }
+                            }
                         }
-                        DropdownMenu(tabMenu == t, { tabMenu = null }) {
+                        DropdownMenu(tabMenu == t, { tabMenu = null }, modifier = Modifier.widthIn(min = 180.dp, max = 300.dp)) {
                             DropdownMenuItem(text = { Text("Select everything") }, onClick = { tabMenu = null; vm.selectAllIn(t) })
                             DropdownMenuItem(text = { Text("Pin all in this tab") }, onClick = { tabMenu = null; vm.pinAllIn(t, true) })
                             DropdownMenuItem(text = { Text("Unpin all in this tab") }, onClick = { tabMenu = null; vm.pinAllIn(t, false) })
                             DropdownMenuItem(text = { Text("Mark all read") }, onClick = { tabMenu = null; vm.markAllReadIn(t) })
+                            if (t is TabKey.Cat) {
+                                val locked = t.id in s.tabLocked
+                                DropdownMenuItem(text = { Text(if (locked) "Unlock tab position" else "Lock tab position") }, onClick = {
+                                    tabMenu = null; vm.update { copy(tabLocked = if (locked) tabLocked - t.id else tabLocked + t.id) }
+                                })
+                            }
                         }
                     }
                 }
@@ -190,35 +202,27 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                     TabKey.New -> "All unread messages. Long-press a tab to select all, pin all and more."
                     TabKey.Junk -> "Junk: handled automatically. Swipe or select to rescue or delete."
                     TabKey.Archive -> "Archived messages. Swipe right to restore."
-                    TabKey.Trash -> if (s.trashDays > 0) "Trash is emptied after ${s.trashDays} days. Swipe right to restore." else "Trash is kept until you empty it. Swipe right to restore."
                     TabKey.Pending -> "Strict Sender Control is on. Unknown senders wait here until you approve them."
                     else -> null
                 }
                 (note ?: hint)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-                if (inTrash && messages.isNotEmpty()) TextButton(onClick = { vm.emptyTrash() }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Empty Trash") }
                 if (messages.isEmpty()) {
                     Text(if (query.isBlank()) "Nothing here." else "No matches.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp))
                 } else {
                     LazyColumn(Modifier.weight(1f)) {
                         items(messages, key = { it.id }) { m ->
                             val masked = m.locked && vm.pinSet && !unlocked
-                            // Swipe actions: Archive / Trash tabs have fixed restore/delete swipes; everywhere else they come from Settings.
-                            val right = when { inTrash || inArchive -> null; else -> s.swipeRight }
-                            val left = when { inTrash || inArchive -> null; else -> s.swipeLeft }
+                            // Swipe actions: the Archive tab has fixed restore/delete swipes; everywhere else they come from Settings.
+                            val right = if (inArchive) null else s.swipeRight
+                            val left = if (inArchive) null else s.swipeLeft
                             val swipeOn = !masked && !selecting
                             SwipeRow(
-                                enabledRight = swipeOn && (inTrash || inArchive || right != SwipeAction.NONE),
-                                enabledLeft = swipeOn && (inTrash || inArchive || left != SwipeAction.NONE),
-                                rightIcon = if (inTrash || inArchive) Icons.Outlined.Restore else swipeIcon(s.swipeRight),
-                                leftIcon = when { inTrash -> Icons.Outlined.DeleteForever; inArchive -> Icons.Outlined.Delete; else -> swipeIcon(s.swipeLeft) },
-                                onRight = { if (inTrash || inArchive) vm.restore(m) else vm.swipe(s.swipeRight, m, s.swipeRightList) },
-                                onLeft = {
-                                    when {
-                                        inTrash -> if (s.confirmDelete) confirmDelete = listOf(m.id) else vm.deleteForever(listOf(m.id))
-                                        inArchive -> vm.trash(m)
-                                        else -> vm.swipe(s.swipeLeft, m, s.swipeLeftList)
-                                    }
-                                },
+                                enabledRight = swipeOn && (inArchive || right != SwipeAction.NONE),
+                                enabledLeft = swipeOn && (inArchive || left != SwipeAction.NONE),
+                                rightIcon = if (inArchive) Icons.Outlined.Restore else swipeIcon(s.swipeRight),
+                                leftIcon = if (inArchive) Icons.Outlined.Delete else swipeIcon(s.swipeLeft),
+                                onRight = { if (inArchive) vm.restore(m) else vm.swipe(s.swipeRight, m, s.swipeRightList) },
+                                onLeft = { if (inArchive) vm.trash(m) else vm.swipe(s.swipeLeft, m, s.swipeLeftList) },
                             ) {
                                 MessageRow(
                                     m, cats[m.categoryId], sel, masked,
@@ -250,12 +254,18 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.quickAddList(name); showAdd = false }) { Text("Add") } },
             dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
     }
-    if (showMove) MoveDialog(vm, defaultOnlyThis = !s.moveWholeSender, canArchive = !inArchive && !inTrash) { showMove = false }
-    confirmDelete?.let { ids ->
-        AlertDialog(onDismissRequest = { confirmDelete = null }, title = { Text("Delete for good?") },
-            text = { Text("${ids.size} message${if (ids.size == 1) "" else "s"} will be erased from this app and, when this is your default SMS app, from the phone. This can't be undone.") },
-            confirmButton = { TextButton(onClick = { vm.deleteForever(ids); vm.clearSelection(); confirmDelete = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } })
+    if (showMove) MoveDialog(vm, defaultOnlyThis = !s.moveWholeSender, canArchive = !inArchive) { showMove = false }
+}
+
+/** "Delete for good?" Shown once, over whatever screen is open. */
+@Composable
+fun DeleteConfirm(vm: MainViewModel) {
+    val ids by vm.pendingDelete.collectAsStateWithLifecycle()
+    ids?.let { list ->
+        AlertDialog(onDismissRequest = { vm.pendingDelete.value = null }, title = { Text("Delete for good?") },
+            text = { Text("${list.size} message${if (list.size == 1) "" else "s"} will be erased from this app and, when this is your default SMS app, from the phone. This can't be undone.") },
+            confirmButton = { TextButton(onClick = { vm.deleteForever(list); vm.pendingDelete.value = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { vm.pendingDelete.value = null }) { Text("Cancel") } })
     }
 }
 
@@ -302,18 +312,17 @@ private fun SwipeRow(
 @Composable
 private fun MoveDialog(vm: MainViewModel, defaultOnlyThis: Boolean, canArchive: Boolean, onDismiss: () -> Unit) {
     val cats by vm.categories.collectAsStateWithLifecycle()
-    var only by remember { mutableStateOf(defaultOnlyThis) }
     var always by remember { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("Move to") },
+        onDismissRequest = onDismiss, title = { Text("Move conversation to") },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    cats.forEach { c -> AssistChip(onClick = { vm.bulkMoveTo(c.id, only, always); onDismiss() }, label = { Text(c.name) }) }
+                    cats.forEach { c -> AssistChip(onClick = { vm.bulkMoveConversation(c.id, always); onDismiss() }, label = { Text(c.name) }) }
                     if (canArchive) AssistChip(onClick = { vm.bulkArchive(); onDismiss() }, label = { Text("Archive") })
                 }
-                ToggleRow("Only these messages", "Off: everything from the same sender moves too", only) { only = it }
+                Text("Every conversation with the same sender number moves too.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ToggleRow("Always for these senders", "Creates a rule you can edit under Sorting", always) { always = it }
             }
         },

@@ -20,13 +20,16 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val app = ctx.applicationContext as? App ?: return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim()
+        // The notification disappears the instant the button is tapped; the database work follows in the background.
+        // (A reply keeps the notification until it is sent, because Android shows a spinner on it meanwhile.)
+        if (intent.action != ACTION_REPLY) nm?.cancel(id.toInt())
         val pending = goAsync()
-        app.scope.launch {
+        app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 when (intent.action) {
-                    ACTION_DELETE -> { app.repo.deleteToJunk(id); nm?.cancel(id.toInt()) }
-                    ACTION_READ -> { app.repo.markRead(id); nm?.cancel(id.toInt()) }
-                    ACTION_JUNK_SENDER -> { app.repo.junkSender(id).forEach { nm?.cancel(it.toInt()) }; nm?.cancel(id.toInt()) }
+                    ACTION_DELETE -> app.repo.deleteToJunk(id)
+                    ACTION_READ -> app.repo.markRead(id)
+                    ACTION_JUNK_SENDER -> app.repo.junkSender(id).forEach { nm?.cancel(it.toInt()) }
                     ACTION_REPLY -> {
                         val m = app.repo.message(id)
                         if (m != null && !reply.isNullOrEmpty()) {

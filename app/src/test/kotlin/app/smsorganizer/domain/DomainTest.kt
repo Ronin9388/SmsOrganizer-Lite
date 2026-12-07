@@ -293,4 +293,24 @@ class DomainTest {
             assertEquals(Cats.OTP, d.categoryId); assertEquals("482917", d.extracted.otp)
         }
     }
+
+    @Test fun tabOrderMovesUnreadListsForward() {
+        val l = listOf("a", "b", "c", "d")
+        assertEquals(l, TabOrder.arrange(l, mapOf("c" to 2), emptySet(), autoMove = false))
+        assertEquals(listOf("c", "d", "a", "b"), TabOrder.arrange(l, mapOf("c" to 2, "d" to 1), emptySet(), autoMove = true))
+        assertEquals(l, TabOrder.arrange(l, emptyMap(), emptySet(), autoMove = true))
+    }
+    @Test fun lockedTabKeepsItsSlot() {
+        val l = listOf("a", "b", "c", "d")
+        assertEquals(listOf("d", "b", "a", "c"), TabOrder.arrange(l, mapOf("d" to 3), setOf("b"), autoMove = true))
+        assertEquals(listOf("a", "b", "c", "d"), TabOrder.arrange(l, mapOf("b" to 5), setOf("b"), autoMove = true))
+    }
+
+    @Test fun bidiKeepsNumbersTogether() {
+        assertEquals("\u2066+98 912 345 6789\u2069", Bidi.forRtl("+98 912 345 6789"))
+        assertEquals("\u0634\u0645\u0627\u0631\u0647 \u206612:30\u2069 \u0627\u0633\u062A", Bidi.forRtl("\u0634\u0645\u0627\u0631\u0647 12:30 \u0627\u0633\u062A"))
+        assertEquals(Bidi.forRtl("a 5"), Bidi.forRtl(Bidi.forRtl("a 5")))
+        assertTrue(Bidi.isRtlParagraph("+98 912")); assertTrue(Bidi.isRtlParagraph("\u0633\u0644\u0627\u0645 hello"))
+        assertFalse(Bidi.isRtlParagraph("Your code is 1234"))
+    }
 }

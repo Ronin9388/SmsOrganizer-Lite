@@ -3,6 +3,7 @@ package app.smsorganizer.data
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
+data class CountRow(val cid: String, val n: Int)
 data class SenderCat(val senderCore: String, val categoryId: String)
 data class SenderMem(val senderCore: String, val categoryId: String, val ts: Long)
 
@@ -66,6 +67,14 @@ interface MessageDao {
 
     @Query("SELECT COUNT(*) FROM messages WHERE bucket='PENDING'")
     fun pendingCount(): Flow<Int>
+
+    /** Unread messages per list (what each list tab shows), plus Junk and Archive. */
+    @Query("SELECT categoryId AS cid, COUNT(*) AS n FROM messages WHERE bucket='PRIMARY' AND outgoing=0 AND seen=0 GROUP BY categoryId")
+    fun unreadByCategory(): Flow<List<CountRow>>
+    @Query("SELECT COUNT(*) FROM messages WHERE bucket='JUNK' AND outgoing=0 AND seen=0")
+    fun junkUnread(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM messages WHERE bucket='ARCHIVE' AND outgoing=0 AND seen=0")
+    fun archiveUnread(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM messages WHERE categoryId=:c AND outgoing=0") suspend fun countIn(c: String): Int
     @Query("UPDATE messages SET categoryId=:to WHERE categoryId=:from") suspend fun reassign(from: String, to: String)

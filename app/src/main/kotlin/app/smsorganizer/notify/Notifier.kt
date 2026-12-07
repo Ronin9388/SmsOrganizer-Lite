@@ -37,7 +37,7 @@ class Notifier(private val ctx: Context) {
 
     /** Silenced (junk / pending) messages never notify. Android 13+ requires the runtime permission. */
     fun notify(m: MessageEntity, st: AppSettings) {
-        if (!st.notifyEnabled || m.silenced || m.seen || m.outgoing) return
+        if (!st.notifyEnabled || m.silenced || m.seen || m.outgoing || m.senderCore in st.mutedSenders) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val code = m.otp

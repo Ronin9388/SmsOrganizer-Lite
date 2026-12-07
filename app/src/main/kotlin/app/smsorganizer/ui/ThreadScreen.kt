@@ -42,7 +42,6 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
     var draft by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var moveAll by remember { mutableStateOf(false) }
-    var junkAsk by remember { mutableStateOf(false) }
     var rowMenu by remember { mutableStateOf<MessageEntity?>(null) }
     BackHandler { vm.closeThread() }
 
@@ -64,16 +63,15 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                 navigationIcon = { IconButton(onClick = { vm.closeThread() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text("Move whole conversation to a list") }, onClick = { menu = false; moveAll = true })
-                        DropdownMenuItem(text = { Text("Add to People") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.addPersonFrom(it) } })
+                    DropdownMenu(menu, { menu = false }, modifier = Modifier.widthIn(min = 200.dp, max = 320.dp)) {
                         DropdownMenuItem(text = { Text("Approve sender") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.approve(it) } })
-                        DropdownMenuItem(text = { Text("Junk this sender and stop notifications") }, onClick = { menu = false; junkAsk = true })
-                        DropdownMenuItem(text = { Text("Move conversation to Trash") }, onClick = {
-                            menu = false
-                            val ids = messages.map { it.id }
-                            vm.selectedIds.value = ids.toSet(); vm.bulkTrash(); vm.closeThread()
-                        })
+                        DropdownMenuItem(text = { Text("Move to People") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.moveSender(it, app.smsorganizer.domain.Cats.PEOPLE) } })
+                        DropdownMenuItem(text = { Text("Move to Junk") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.junkSender(it); vm.closeThread() } })
+                        val muted = ref.core in s.mutedSenders
+                        DropdownMenuItem(text = { Text(if (muted) "Unmute notifications" else "Mute notifications") }, onClick = { menu = false; vm.toggleMute(ref.core) })
+                        DropdownMenuItem(text = { Text("Delete conversation") }, onClick = { menu = false; vm.requestDelete(messages.map { it.id }) })
+                        // Always last: opens every list, including the ones you create later.
+                        DropdownMenuItem(text = { Text("Move conversation to…") }, onClick = { menu = false; moveAll = true })
                     }
                 },
             )
@@ -120,16 +118,15 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
         AlertDialog(onDismissRequest = { rowMenu = null }, title = { Text("Message") },
             text = {
                 Column {
-                    TextButton(onClick = { val c = ctx.getSystemService(android.content.ClipboardManager::class.java); c?.setPrimaryClip(android.content.ClipData.newPlainText("sms", m.body)); rowMenu = null }) { Text("Copy text") }
+                    // Long-press a word in the text to select just a part of it, then use the phone's Copy button.
+                    androidx.compose.foundation.text.selection.SelectionContainer { Text(m.body) }
+                    Text("Long-press the text to select part of it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                    TextButton(onClick = { val c = ctx.getSystemService(android.content.ClipboardManager::class.java); c?.setPrimaryClip(android.content.ClipData.newPlainText("sms", m.body)); rowMenu = null }) { Text("Copy all text") }
                     if (!m.outgoing) TextButton(onClick = { vm.addToOtp(m); rowMenu = null }) { Text("Add to OTPs") }
-                    TextButton(onClick = { vm.trash(m); rowMenu = null }) { Text("Delete (to Trash)") }
+                    TextButton(onClick = { vm.trash(m); rowMenu = null }) { Text("Delete") }
                 }
             }, confirmButton = { TextButton(onClick = { rowMenu = null }) { Text("Close") } })
     }
-    if (junkAsk) AlertDialog(onDismissRequest = { junkAsk = false }, title = { Text("Junk this sender and stop notifications") },
-        text = { Text("Every message from this sender moves to Junk, new ones go there too, and no more notifications from it. You can undo it by moving them back or deleting the \"Always\" rule.") },
-        confirmButton = { TextButton(onClick = { messages.firstOrNull { !it.outgoing }?.let { vm.junkSender(it) }; junkAsk = false; vm.closeThread() }) { Text("Continue") } },
-        dismissButton = { TextButton(onClick = { junkAsk = false }) { Text("Cancel") } })
     if (moveAll) AlertDialog(onDismissRequest = { moveAll = false }, title = { Text("Move conversation to") },
         text = { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { cats.forEach { c -> AssistChip(onClick = { messages.firstOrNull { !it.outgoing }?.let { f -> vm.moveSender(f, c.id) }; moveAll = false }, label = { Text(c.name) }) } } },
         confirmButton = { TextButton(onClick = { moveAll = false }) { Text("Cancel") } })

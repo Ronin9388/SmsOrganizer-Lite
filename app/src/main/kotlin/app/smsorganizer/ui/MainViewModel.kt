@@ -28,12 +28,16 @@ sealed interface TabKey {
     data class Cat(val id: String, val name: String) : TabKey
     data object Junk : TabKey
     data object Archive : TabKey
-    data object Trash : TabKey
     data object Pending : TabKey
 }
 
 fun TabKey.label() = when (this) {
-    TabKey.New -> "New"; is TabKey.Cat -> name; TabKey.Junk -> "Junk"; TabKey.Archive -> "Archive"; TabKey.Trash -> "Trash"; TabKey.Pending -> "Pending"
+    TabKey.New -> "New"; is TabKey.Cat -> name; TabKey.Junk -> "Junk"; TabKey.Archive -> "Archive"; TabKey.Pending -> "Pending"
+}
+
+/** Stable id used for saving tab positions. */
+fun TabKey.id() = when (this) {
+    TabKey.New -> "new"; is TabKey.Cat -> id; TabKey.Junk -> "junk"; TabKey.Archive -> "archive"; TabKey.Pending -> "pending"
 }
 
 /** An open conversation. [address] is what a reply is sent to. */
@@ -71,6 +75,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val newCount = dao.newCount().eager(0)
     val pendingCount = dao.pendingCount().eager(0)
     val aiQueue = dao.aiQueueCount().eager(0)
+    private val unreadByList = dao.unreadByCategory().map { l -> l.associate { it.cid to it.n } }.eager(emptyMap())
+    private val junkUnread = dao.junkUnread().eager(0)
+    private val archiveUnread = dao.archiveUnread().eager(0)
+    /** Unread messages per tab id (see [id]); drives the little counters on the tabs and the auto-move of tabs. */
+    val unreadPerTab: StateFlow<Map<String, Int>> = combine(unreadByList, newCount, pendingCount, junkUnread, archiveUnread) { l, n, p, j, a ->
+        l + mapOf("new" to n, "pending" to p, "junk" to j, "archive" to a)
+    }.eager(emptyMap())
 
     /** The message each pending AI proposal is about, so the AI screen can show what is being decided. */
     val proposalMessages: StateFlow<Map<Long, MessageEntity>> = proposals.mapLatest { list ->
@@ -85,11 +96,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun searchContacts(q: String) = app.contacts.search(q)
     fun reloadContacts() = viewModelScope.launch { app.contacts.reload() }
 
-    val tabKeys: StateFlow<List<TabKey>> = combine(settings, categories) { s, c ->
+    val tabKeys: StateFlow<List<TabKey>> = combine(settings, categories, unreadByList) { s, c, unread ->
+        // New first, then your lists (unread ones forward when that setting is on), then Junk, Archive and Pending last.
+        val lists = c.filter { !it.isLogged }.associateBy { it.id }
+        val order = TabOrder.arrange(lists.keys.toList(), unread, s.tabLocked, s.tabAutoMove)
         buildList {
             add(TabKey.New)
-            c.filter { !it.isLogged }.forEach { add(TabKey.Cat(it.id, it.name)) }
-            add(TabKey.Junk); add(TabKey.Archive); add(TabKey.Trash)
+            order.forEach { id -> lists[id]?.let { add(TabKey.Cat(it.id, it.name)) } }
+            add(TabKey.Junk); add(TabKey.Archive)
             if (s.pipeline.strict) add(TabKey.Pending)
         }
     }.eager(listOf(TabKey.New))
@@ -139,7 +153,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         is TabKey.Cat -> dao.observeCategory(key.id, n)
         TabKey.Junk -> dao.observeJunk(n)
         TabKey.Archive -> dao.observeArchive(n)
-        TabKey.Trash -> dao.observeTrash(n)
         TabKey.Pending -> dao.observePending(n)
     }
 
@@ -267,9 +280,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun bulkMarkRead(read: Boolean) = bulk(if (read) "# marked read." else "# marked unread.") { app.repo.setSeen(it, read) }
     fun bulkPin() { val pin = !selectedMessages().all { it.pinned }; bulk(if (pin) "# pinned." else "# unpinned.") { app.repo.setPinned(it, pin) } }
     fun bulkArchive() = bulk("# archived.") { app.repo.archive(it) }
-    fun bulkTrash() = bulk("# moved to Trash.") { app.repo.trash(it) }
+    /** Delete: erases for good, after asking (unless you turned the question off). */
+    fun bulkDelete() { val ids = selectedIds.value.toList(); clearSelection(); requestDelete(ids) }
     fun bulkRestore() = bulk("# restored.") { app.repo.restore(it) }
     fun bulkDeleteForever() = bulk("# deleted for good.") { app.repo.deleteForever(it) }
+    /** "Move conversation to…": every message from the same sender number moves, whatever the "whole sender" setting says. */
+    fun bulkMoveConversation(listId: String, always: Boolean = false) =
+        bulk("# moved.") { app.repo.moveMessages(it, listId, wholeSender = true, always = always) }
+    fun toggleMute(core: String) = update { copy(mutedSenders = if (core in mutedSenders) mutedSenders - core else mutedSenders + core) }
     fun bulkMoveTo(listId: String, onlyThis: Boolean = false, always: Boolean = false) =
         bulk("# moved.") { app.repo.moveMessages(it, listId, wholeSender = !onlyThis && settings.value.moveWholeSender, always = always) }
     fun bulkAddPeople() {
@@ -318,7 +336,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun acceptSuggestion(m: MessageEntity) = viewModelScope.launch { m.suggestedCategoryId?.let { app.repo.correct(m, it) } }
     fun addPersonFrom(m: MessageEntity) = viewModelScope.launch { app.repo.addPersonFromMessage(m); note.value = "Added to People." }
     fun togglePin(m: MessageEntity) = viewModelScope.launch { app.repo.setPinned(listOf(m.id), !m.pinned) }
-    fun trash(m: MessageEntity) = viewModelScope.launch { app.repo.trash(listOf(m.id)); note.value = "Moved to Trash." }
+    /** Ids waiting for the "Delete for good?" answer. Shown once, at the top of the app. */
+    val pendingDelete = MutableStateFlow<List<Long>?>(null)
+    fun requestDelete(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        if (settings.value.confirmDelete) pendingDelete.value = ids else deleteForever(ids)
+    }
+    fun trash(m: MessageEntity) = requestDelete(listOf(m.id))
     fun deleteForever(ids: List<Long>) = viewModelScope.launch { app.repo.deleteForever(ids); note.value = "Deleted for good." }
     fun addToOtp(m: MessageEntity) = viewModelScope.launch { app.repo.moveMessages(listOf(m.id), Cats.OTP, wholeSender = false); note.value = "Added to OTPs." }
 
@@ -372,7 +396,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---------- data upkeep ----------
     fun resortEverything() = viewModelScope.launch { note.value = "Re-sorting…"; app.repo.reclassifyAll(everything = true); note.value = "Everything re-sorted." }
-    fun emptyTrash() = viewModelScope.launch { val n = app.repo.emptyTrash(); note.value = "Trash emptied ($n)." }
     fun importAgain() = viewModelScope.launch { app.settings.update { copy(historyImported = false, sentImported = false) }; refreshAccess() }
 
     // ---------- AI manager ----------

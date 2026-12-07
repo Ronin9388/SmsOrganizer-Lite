@@ -54,13 +54,10 @@ class MessageRepository(
         }
     }
 
-    /** Called when the app starts: erases Trash older than your limit. */
+    /** Called when the app starts. The Trash was removed: anything still in it from older versions goes back to its list. */
     suspend fun housekeeping() {
-        val days = settings.flow.first().trashDays
-        if (days > 0) {
-            val ids = db.messages().trashIdsOlderThan(System.currentTimeMillis() - days * 86_400_000L)
-            if (ids.isNotEmpty()) deleteForever(ids)
-        }
+        val ids = db.messages().trashIds()
+        if (ids.isNotEmpty()) restore(ids)
     }
 
     @Volatile private var modelCache: LearnedModel? = null
@@ -218,7 +215,6 @@ class MessageRepository(
         }
     }
 
-    suspend fun emptyTrash(): Int { val ids = db.messages().trashIds(); deleteForever(ids); return ids.size }
 
     /** Pinned state of the given rows (true when ALL are pinned). Used to toggle. */
     suspend fun allPinned(ids: List<Long>): Boolean = ids.chunked(500).flatMap { db.messages().getAll(it) }.let { r -> r.isNotEmpty() && r.all { it.pinned } }
@@ -268,7 +264,7 @@ class MessageRepository(
     suspend fun deleteToJunk(id: Long): Boolean = withContext(Dispatchers.Default) {
         val m = db.messages().getAll(listOf(id)).firstOrNull() ?: return@withContext false
         val junk = junkCategoryId()
-        if (junk == null) { trash(listOf(id)); setSeen(listOf(id), true); return@withContext false }
+        if (junk == null) { setSeen(listOf(id), true); return@withContext false }
         moveMessages(listOf(id), junk, wholeSender = false)
         setSeen(listOf(id), true)
         val words = ContentWords.fromBody(m.body)
@@ -276,7 +272,7 @@ class MessageRepository(
             val old = db.rules().all().firstOrNull { it.name == DELETED_RULE }
             if (old != null) db.rules().update(old.copy(pattern = ContentWords.merge(old.pattern, words), categoryId = junk))
             else db.rules().insert(Rule(name = DELETED_RULE, field = MatchField.BODY, type = MatchType.KEYWORDS, pattern = Keywords.join(words), categoryId = junk, priority = 90).toEntity())
-            reclassifyAll()
+            // No full re-sort here: that made the button slow. The rule applies to every message that arrives from now on.
         }
         true
     }
