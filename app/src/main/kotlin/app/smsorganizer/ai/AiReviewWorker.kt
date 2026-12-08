@@ -50,9 +50,10 @@ class AiReviewWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 .setRequiresCharging(s.aiChargingOnly)
                 .apply { if (Build.VERSION.SDK_INT >= 23) setRequiresDeviceIdle(s.aiIdleOnly) }
                 .build()
-            val req = OneTimeWorkRequestBuilder<AiReviewWorker>().setConstraints(c)
-                .setInitialDelay(delayMin, TimeUnit.MINUTES)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build()
+            val builder = OneTimeWorkRequestBuilder<AiReviewWorker>().setConstraints(c).setInitialDelay(delayMin, TimeUnit.MINUTES)
+            // WorkManager refuses a custom backoff on a job that waits for an idle device (it throws), so only set one otherwise.
+            if (!(Build.VERSION.SDK_INT >= 23 && s.aiIdleOnly)) builder.setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            val req = builder.build()
             WorkManager.getInstance(ctx).enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, req)
         }
 
