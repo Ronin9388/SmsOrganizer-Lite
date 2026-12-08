@@ -13,50 +13,24 @@ val SETTINGS_INDEX: Map<String, List<String>> = mapOf(
         "Auto",
         "Android",
         "iOS",
-        ", style = MaterialTheme.typography.labelLarge)
-                Slider(value = s.fontScale, onValueChange = { v -> vm.update { copy(fontScale = (v * 20).roundToInt() / 20f) } }, valueRange = 0.8f..1.4f, steps = 11)
-                ToggleRow(",
-        ", s.compactRows) { on -> vm.update { copy(compactRows = on) } }
-                ToggleRow(",
-        ", s.showContactNames) { on -> vm.update { copy(showContactNames = on) } }
-                ToggleRow(",
-        ", s.showPhotos) { on -> vm.update { copy(showPhotos = on) } }
-                ToggleRow(",
-        ", null, s.use24Hour) { on -> vm.update { copy(use24Hour = on) } }
-                Text(",
-        ", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-                Seg(listOf(0 to ",
-        "), s.previewLines) { n -> vm.update { copy(previewLines = n) } }
-                Spacer(Modifier.height(12.dp))
-                val active = s.customThemes.getOrNull(s.activeCustomTheme)
-                Text(",
-        ", style = MaterialTheme.typography.labelLarge)
-                Slider(value = s.persianIdx.toFloat(), onValueChange = { v -> vm.update { copy(persianIdx = v.roundToInt(), activeCustomTheme = -1) } }, valueRange = 0f..7f, steps = 6)
-                Swatches(s.persianIdx) { i -> vm.update { copy(persianIdx = i, activeCustomTheme = -1) } }
-                Spacer(Modifier.height(8.dp))
-                HueRow(",
-        ", s.accentHue) { h -> vm.update { copy(accentHue = h) } }
-                HueRow(",
-        ", s.bgHue) { h -> vm.update { copy(bgHue = h) } }
-                Text(",
-        ", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                Seg(listOf(0 to ",
-        "), s.shadowLevel) { n -> vm.update { copy(shadowLevel = n) } }
-                Spacer(Modifier.height(12.dp))
-                Text(",
-        ", style = MaterialTheme.typography.labelLarge)
-                s.customThemes.forEachIndexed { i, t ->
-                    Row(Modifier.fillMaxWidth().clickable { vm.update { copy(activeCustomTheme = i) } }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = s.activeCustomTheme == i, onClick = { vm.update { copy(activeCustomTheme = i) } })
-                        Box(Modifier.size(16.dp).clip(CircleShape).background(PersianPalette[t.primaryIdx].color))
-                        Spacer(Modifier.width(4.dp))
-                        Box(Modifier.size(16.dp).clip(CircleShape).background(PersianPalette[t.accentIdx].color))
-                        Text(t.name, Modifier.weight(1f).padding(start = 8.dp))
-                        IconButton(onClick = { vm.update { copy(customThemes = customThemes - t, activeCustomTheme = -1) } }) { Icon(Icons.Outlined.Delete, ",
-        ") }
-                    }
-                }
-                OutlinedButton(onClick = { showThemeDialog = true }) { Text(",
+        "Compact rows",
+        "Smaller rows, more messages on screen",
+        "Show contact names",
+        "Needs the Contacts permission",
+        "Contact photos",
+        "Show a contact's photo instead of the list icon",
+        "24-hour clock",
+        "Preview lines per message",
+        "Accent color",
+        "Background color",
+        "Shadow",
+        "None",
+        "Soft",
+        "Medium",
+        "Deep",
+        "My themes",
+        "Delete theme",
+        "Create theme",
     ),
     "Messages & swipe" to listOf(
         "Swipe a message to the left",
