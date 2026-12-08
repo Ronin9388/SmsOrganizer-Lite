@@ -19,7 +19,9 @@ object Bidi {
         return s.none { isLatinLetter(it) }
     }
 
-    private val numberRun = Regex("""\+?\(?\d(?:[\d \-().:/,]*\d)?%?""")
+    // Latin, Persian (\u06F0-\u06F9) and Arabic-Indic (\u0660-\u0669) digits; a trailing % or \u066A stays with its number.
+    private const val D = "0-9\u06F0-\u06F9\u0660-\u0669"
+    private val numberRun = Regex("""\+?\(?[$D](?:[$D \-().:/,]*[$D])?[%\u066A]?""")
 
     /** Keeps every number (phone numbers with "+", digits separated by spaces, times, dates) in its own left-to-right island. */
     fun isolateNumbers(s: String): String {

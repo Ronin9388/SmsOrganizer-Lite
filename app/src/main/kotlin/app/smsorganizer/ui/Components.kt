@@ -92,6 +92,12 @@ fun SectionCard(title: String? = null, content: @Composable ColumnScope.() -> Un
 @Composable
 fun Group(title: String, subtitle: String? = null, startOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
+    // Settings search: a section shows when its title, subtitle or any of its words match; it opens by itself, and unless the
+    // section's own title matched, only the matching switches inside it are shown.
+    val q = LocalSettingsQuery.current
+    val headerHit = q.isBlank() || searchMatches(q, title, subtitle)
+    if (!headerHit && !searchMatches(q, *(SETTINGS_INDEX[title] ?: emptyList()).toTypedArray())) return
+    val shown = open || q.isNotBlank()
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Column {
             Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -101,7 +107,9 @@ fun Group(title: String, subtitle: String? = null, startOpen: Boolean = false, c
                 }
                 Icon(if (open) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
             }
-            if (open) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), content = content)
+            if (shown) CompositionLocalProvider(LocalSettingsQuery provides (if (headerHit) "" else q)) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), content = content)
+            }
         }
     }
 }
@@ -141,6 +149,8 @@ fun Avatar(name: String, photo: String?, size: Dp = 44.dp, modifier: Modifier = 
 
 @Composable
 fun ToggleRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    val q = LocalSettingsQuery.current
+    if (q.isNotBlank() && !searchMatches(q, title, subtitle)) return
     Row(Modifier.fillMaxWidth().clickable(enabled) { onChange(!checked) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title)
@@ -210,4 +220,16 @@ fun MessageRow(
         }
         if (!m.seen) Box(Modifier.padding(start = 8.dp, top = 6.dp).size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
     }
+}
+
+/** What the Settings search box currently holds ("" = no search). */
+val LocalSettingsQuery = compositionLocalOf { "" }
+
+private fun searchKey(t: String) = t.replace('\u064A', '\u06CC').replace('\u0643', '\u06A9').replace("\u200C", "").replace(" ", "").lowercase()
+
+/** True when [query] appears in any of [texts], in English or in its Persian translation. */
+fun searchMatches(query: String, vararg texts: String?): Boolean {
+    val q = searchKey(query)
+    if (q.isEmpty()) return true
+    return texts.any { t -> t != null && (searchKey(t).contains(q) || searchKey(tr(t)).contains(q)) }
 }

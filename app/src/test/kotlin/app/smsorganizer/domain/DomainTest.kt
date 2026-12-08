@@ -313,4 +313,11 @@ class DomainTest {
         assertTrue(Bidi.isRtlParagraph("+98 912")); assertTrue(Bidi.isRtlParagraph("\u0633\u0644\u0627\u0645 hello"))
         assertFalse(Bidi.isRtlParagraph("Your code is 1234"))
     }
+
+    @Test fun bidiPersianDigitsAndPercent() {
+        assertEquals("\u2066\u06F2\u066A\u2069 \u0627\u0632", Bidi.forRtl("\u06F2\u066A \u0627\u0632"))
+    }
+    @Test fun senderCoreMatchesPersianDigitContacts() {
+        assertEquals(Senders.core("+989121234567"), Senders.core("\u06F0\u06F9\u06F1\u06F2\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7"))
+    }
 }

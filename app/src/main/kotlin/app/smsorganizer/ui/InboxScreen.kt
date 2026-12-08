@@ -63,6 +63,8 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
     var showAdd by remember { mutableStateOf(false) }
     var showMove by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    // Contact names load once into memory (cheap), so they show in every performance mode as soon as the permission is there.
+    LaunchedEffect(access.contacts, s.showContactNames) { if (access.contacts && s.showContactNames && names.isEmpty()) vm.reloadContacts() }
     val tabState = rememberLazyListState()
     LaunchedEffect(sel, tabs) { val i = tabs.indexOf(sel); if (i >= 0) tabState.animateScrollToItem(i) }
     fun stepTab(by: Int) { val i = tabs.indexOf(sel); tabs.getOrNull(i + by)?.let { vm.select(it) } }
@@ -226,7 +228,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                             ) {
                                 MessageRow(
                                     m, cats[m.categoryId], sel, masked,
-                                    title = if (s.showContactNames && perf.contactNames) names[m.senderCore] ?: m.sender else m.sender,
+                                    title = if (s.showContactNames) names[m.senderCore] ?: m.sender else m.sender,
                                     suggestedName = m.suggestedCategoryId?.let { cats[it]?.name },
                                     previewLines = previewLines, compact = s.compactRows, use24h = s.use24Hour,
                                     selected = m.id in picked, selecting = selecting,

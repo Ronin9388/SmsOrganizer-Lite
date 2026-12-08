@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -50,10 +54,18 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
     val cats by vm.categories.collectAsStateWithLifecycle()
     val note by vm.note.collectAsStateWithLifecycle()
     var confirmResort by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
 
+    CompositionLocalProvider(LocalSettingsQuery provides query.trim()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
         item {
             Text("Settings", fontSize = if (s.look == Look.IOS) 28.sp else 22.sp, fontWeight = if (s.look == Look.IOS) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(bottom = 8.dp))
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                placeholder = { Text("Search settings") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear") } },
+                shape = RoundedCornerShape(28.dp),
+            )
 
             Group("Appearance", "Theme, language, text size, rows", startOpen = true) {
                 Text("Language", style = MaterialTheme.typography.labelLarge)
@@ -96,7 +108,7 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 OutlinedButton(onClick = { showThemeDialog = true }) { Text("Create theme") }
             }
 
-            PerfModeCard(vm)
+            if (query.isBlank() || searchMatches(query, "Performance", "AI mode", "Very lite", "Lite", "Normal", "Heavy", "Phone speed")) PerfModeCard(vm)
 
             Group("Messages & swipe", "Swipes, tapping, moving") {
                 Text("Swipe a message to the left", style = MaterialTheme.typography.labelLarge)
@@ -189,6 +201,7 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 if (BuildConfig.READ_ONLY_MODE) Text("This build can also run read-only (no default role); sideload/F-Droid only.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
     }
     if (showThemeDialog) ThemeDialog(onDismiss = { showThemeDialog = false }) { t ->
         vm.update { copy(customThemes = customThemes + t, activeCustomTheme = customThemes.size) }

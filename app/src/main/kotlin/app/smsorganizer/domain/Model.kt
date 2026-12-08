@@ -138,12 +138,15 @@ object Senders {
      * ("AX-HDFCBK" -> "HDFCBK"); phone numbers compare on their last 10 digits.
      * Alphanumeric IDs are NOT authenticated, so this is a convenience, not a security boundary.
      */
+    /** Digits of [a] as plain 0-9, so a contact saved with Persian digits still matches a sender written with Latin ones. */
+    private fun digitsOf(a: String): String = buildString { for (c in a) { val d = Character.digit(c, 10); if (d >= 0) append(('0' + d)) } }
+
     fun core(address: String): String {
         val a = address.trim()
         return when (kind(a)) {
             SenderKind.ALPHANUMERIC -> (trai.matchEntire(a)?.groupValues?.get(1) ?: a).uppercase()
-            SenderKind.SHORT_CODE -> a.filter { it.isDigit() }
-            SenderKind.PERSON -> a.filter { it.isDigit() }.takeLast(10)
+            SenderKind.SHORT_CODE -> digitsOf(a)
+            SenderKind.PERSON -> digitsOf(a).takeLast(10)
         }
     }
 }

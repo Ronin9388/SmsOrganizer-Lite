@@ -55,16 +55,19 @@ fun Text(
     val fa = LocalPersian.current
     var shown = if (fa) tr(text) else text
     var shownStyle = style
+    var shownAlign = textAlign
     if (fa && style.textDirection == androidx.compose.ui.text.style.TextDirection.Unspecified) {
         // Persian screen: a paragraph with Persian letters (or only numbers) runs right-to-left with its numbers kept together
         // ("+98 912 345 6789", "12:30", a trailing "…"); a purely English text stays left-to-right.
         val rtl = app.smsorganizer.domain.Bidi.isRtlParagraph(shown)
         if (rtl) shown = app.smsorganizer.domain.Bidi.forRtl(shown)
         shownStyle = style.copy(textDirection = if (rtl) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr)
+        // An English name in a right-to-left row must still sit at the row's start (the right), not jump to the left next to the time.
+        if (!rtl && textAlign == null && style.textAlign == TextAlign.Unspecified) shownAlign = TextAlign.Right
     }
     androidx.compose.material3.Text(
         text = shown, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
-        letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow,
+        letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = shownAlign, lineHeight = lineHeight, overflow = overflow,
         softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = shownStyle,
     )
 }

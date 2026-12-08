@@ -178,7 +178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAccess() {
         access.value = computeAccess()
         app.contacts.clear()
-        if (perf.value.contactNames) viewModelScope.launch { app.contacts.reload() }
+        viewModelScope.launch { app.contacts.reload() }
         if (access.value.hasSmsAccess) importHistory()
     }
 
