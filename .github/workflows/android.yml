@@ -32,13 +32,17 @@ jobs:
           KS_KEYPASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # Pasted secrets often carry a trailing newline or spaces; strip them so the values are one clean line each.
+            clean() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+            printf '%s' "$KS_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/release.jks"
+            P=$(clean "$KS_PASS"); A=$(clean "$KS_ALIAS"); K=$(clean "$KS_KEYPASS"); K=${K:-$P}
             {
               echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
-              echo "RELEASE_STORE_PASSWORD=$KS_PASS"
-              echo "RELEASE_KEY_ALIAS=$KS_ALIAS"
-              echo "RELEASE_KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}"
+              echo "RELEASE_STORE_PASSWORD=$P"
+              echo "RELEASE_KEY_ALIAS=$A"
+              echo "RELEASE_KEY_PASSWORD=$K"
             } >> "$GITHUB_ENV"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$P" -alias "$A" > /dev/null && echo "Release key found: signing with it." || { echo "::error::The release key secrets do not match the keystore (check password and alias)."; exit 1; }
           else
             echo "No release key secrets: release APKs use the fixed debug key."
           fi
@@ -68,7 +72,7 @@ jobs:
             grep -E '^e: ' build.log | sed "s#$P##" | head -150
             sed -n '/What went wrong/,/^\* Try/p' build.log | head -60
           } > errors.txt || true
-          gradle -q :app:dependencyInsight --configuration playDebugRuntimeClasspath --dependency androidx.compose.ui:ui 2>&1 | head -50 > insight.txt || true
+          : > insight.txt
           enc() { sed 's/%/%25/g' "$1" | head -c 58000 | sed ':a;N;$!ba;s/\n/%0A/g'; }
           echo "::error title=Build errors::$(enc errors.txt)"
           echo "::error title=Who requests compose-ui::$(enc insight.txt)"
