@@ -40,6 +40,8 @@ data class MessageEntity(
     val pinned: Boolean = false,
     /** Set by hand (ARCHIVE or TRASH). Re-sorting never overrides it. */
     val manualBucket: String? = null,
+    /** Plain-language "why it was sorted here". Null for messages sorted before this existed. */
+    val reason: String? = null,
 )
 
 @Entity(tableName = "categories")
