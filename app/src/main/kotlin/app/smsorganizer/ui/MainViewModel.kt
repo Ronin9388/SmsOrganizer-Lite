@@ -69,6 +69,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val categories = app.db.categories().observeAll().map { l -> l.map { it.toDomain() } }.eager(emptyList())
     val catMap = categories.map { l -> l.associateBy { it.id } }.eager(emptyMap())
     val rules = app.db.rules().observeAll().lazy(emptyList())
+
+    // ---- rules redesign ----
+    val rr get() = app.repo.rules
+    val numberGroups = app.db.numberGroups().observeGroups().map { l -> l.map { it.toDomain() } }.lazy(emptyList())
+    val groupCounts = app.db.numberGroups().observeCounts().map { l -> l.associate { it.groupId to it.n } }.lazy(emptyMap())
+    val contentGroups = app.db.contentRules().observeGroups().map { l -> l.map { it.toDomain() } }.lazy(emptyList())
+    val contentRules = app.db.contentRules().observeRules().map { l -> l.map { it.toDomain() } }.lazy(emptyList())
+    val combinedRules = app.db.contentRules().observeCombined().map { l -> l.map { it.toDomain() } }.lazy(emptyList())
+    val pendingObservations = app.db.discovery().observePending().map { l -> l.map { it.toDomain() } }.lazy(emptyList())
+    val unrecognizedCount = app.db.discovery().observePendingCount().eager(0)
+    val resolvedObservations = app.db.discovery().observeResolved().map { l -> l.map { it.toDomain() } }.lazy(emptyList())
+    val ruleVersions = app.db.ruleVersions().observe().lazy(emptyList())
+    val classificationHistory = app.db.learning().observeHistory(100).map { l -> l.map { it.toDomain() } }.lazy(emptyList())
+    fun resolveObservation(o: Observation, decision: ReviewDecision, listId: String? = null, groupId: Long? = null, newGroupName: String? = null) = viewModelScope.launch {
+        val cores = listOf(o.senderCore) + o.senders
+        when (decision) {
+            ReviewDecision.ADD_TO_GROUP, ReviewDecision.NEW_GROUP -> {
+                val gid = if (decision == ReviewDecision.NEW_GROUP) rr.saveGroup(NumberGroup(name = newGroupName?.ifBlank { null } ?: "New group", action = RuleAction.NO_ACTION)) else groupId
+                if (gid != null) cores.filter { it.isNotEmpty() }.forEachIndexed { i, _ -> rr.addSender(gid, if (i == 0) o.sender else cores[i]) }
+            }
+            ReviewDecision.JUNK -> rr.addSenderToKind(o.sender, GroupKind.PROMOTIONAL)
+            ReviewDecision.BLOCK -> rr.addSenderToKind(o.sender, GroupKind.BLOCKED)
+            ReviewDecision.TRUST -> rr.addSenderToKind(o.sender, GroupKind.TRUSTED)
+            ReviewDecision.ASSIGN_CATEGORY -> if (listId != null) {
+                val ids = dao.bySender(o.senderCore).filter { !it.outgoing }.map { it.id }
+                if (ids.isNotEmpty()) app.repo.moveMessages(ids, listId, wholeSender = true)
+            }
+            ReviewDecision.CONTENT_RULE, ReviewDecision.COMBINED_RULE, ReviewDecision.ADD_TO_CONTENT_GROUP ->
+                if (listId != null) rr.contentRuleFromObservation(o, listId, RuleAction.MOVE_TO_CATEGORY)
+            ReviewDecision.DISMISS -> {}
+        }
+        rr.resolve(o, decision, listId)
+        if (decision != ReviewDecision.DISMISS && decision != ReviewDecision.ASSIGN_CATEGORY) {
+            if (o.kind == ObservationKind.NEW_CONTENT) app.repo.reclassifyAll() else app.repo.resortSenders(cores)
+        }
+    }
+    suspend fun repoClearLearning() = app.repo.clearLearning()
+    suspend fun explain(sender: String, body: String) = app.repo.explain(sender, body)
+    fun run(block: suspend () -> Unit) = viewModelScope.launch { block() }
+    fun say(text: String) { note.value = text }
+    /** Re-sorts what is already stored, after rules changed. */
+    fun applyRulesNow() = viewModelScope.launch { app.repo.reclassifyAll(everything = true); note.value = "Rules applied." }
     val people = app.db.people().observeAll().lazy(emptyList())
     val proposals = app.db.proposals().observePending().lazy(emptyList())
     val aiLog = app.db.aiLog().observeRecent().lazy(emptyList())

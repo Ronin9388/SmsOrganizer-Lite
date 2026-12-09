@@ -14,6 +14,9 @@ class RuleEngine(rules: List<Rule>) {
         val allowSender: Boolean = false,
         val forceKeep: Boolean = false,
         val matchedIds: List<Long> = emptyList(),
+        /** Priority of the rule that chose the list (0 when none did). */
+        val priority: Int = 0,
+        val ruleName: String = "",
     )
 
     private val keywordCache = HashMap<Rule, List<String>>()
@@ -24,6 +27,8 @@ class RuleEngine(rules: List<Rule>) {
     fun evaluate(sender: String, body: String): Outcome {
         var cat: String? = null
         var ruleId: Long? = null
+        var prio = 0
+        var ruleName = ""
         var allow = false
         var keep = false
         val ids = mutableListOf<Long>()
@@ -32,12 +37,12 @@ class RuleEngine(rules: List<Rule>) {
         for (r in active) {
             if (!matchesN(r, forms, bodyN, body)) continue
             ids += r.id
-            if (cat == null && r.categoryId != null) { cat = r.categoryId; ruleId = r.id }
+            if (cat == null && r.categoryId != null) { cat = r.categoryId; ruleId = r.id; prio = r.priority; ruleName = r.name }
             allow = allow || r.allowSender
             keep = keep || r.forceKeep
             if (r.stopProcessing && cat != null) break
         }
-        return Outcome(cat, ruleId, allow, keep, ids)
+        return Outcome(cat, ruleId, allow, keep, ids, prio, ruleName)
     }
 
     fun matches(r: Rule, sender: String, body: String): Boolean = matchesN(r, Norm.senderForms(sender), Norm.text(body), body)

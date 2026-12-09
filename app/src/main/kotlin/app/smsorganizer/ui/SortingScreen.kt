@@ -28,7 +28,7 @@ fun SortingScreen(vm: MainViewModel) {
     Column(Modifier.fillMaxSize().tabSwipe(onNext = { page = "rules" }, onPrevious = { page = "lists" })) {
         Text("Sorting", fontSize = if (s.look == Look.IOS) 28.sp else 22.sp, fontWeight = if (s.look == Look.IOS) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(16.dp, 8.dp))
         Box(Modifier.padding(horizontal = 16.dp)) { Seg(listOf("lists" to "Lists", "rules" to "Rules"), page) { page = it } }
-        if (page == "lists") ListsPage(vm) else RulesPage(vm)
+        if (page == "lists") ListsPage(vm) else RulesDashboard(vm) { RulesPage(vm) }
     }
 }
 

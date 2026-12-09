@@ -29,6 +29,8 @@ class MessageRepository(
     private val settings: SettingsStore,
     private val contacts: ContactsLookup,
 ) {
+    /** Group-based rules, New & Unrecognized, learning history. */
+    val rules = RulesRepository(db, settings)
     private val seedLock = Mutex()
     private val resortLock = Mutex()
 
@@ -78,6 +80,8 @@ class MessageRepository(
 
     private suspend fun buildPipeline(s: AppSettings): Pipeline {
         ensureSeeded()
+        rules.ensureReady()
+        val ruleSet = rules.loadRuleSet()
         val prof = Perf.profile(s.perfMode)
         val cats = db.categories().all().map { it.toDomain() }
         val engine = RuleEngine(db.rules().all().map { it.toDomain() })
@@ -89,7 +93,9 @@ class MessageRepository(
         val cfg = s.pipeline.copy(aiEnabled = aiOn)
         val model = if (s.pipeline.learnAuto && prof.keywordAiOnArrival) learnedModel() else null
         val catIds = cats.map { it.id }.toHashSet()
+        val policy = ConfidencePolicy(autoAt = s.confAutoAt, reviewAt = s.confReviewAt, allowMidAuto = s.confMidAuto, learnAt = s.pipeline.learnThreshold)
         return Pipeline(engine, cats, people, BundledClassifier(learned), cfg, { contacts.isKnown(it) }, { it in approved }, { memory[it] },
+            redesign = Pipeline.RedesignConfig(ruleSet, s.classificationMode, policy),
             learner = model?.let { m -> { snd: String, body: String -> m.predict(snd, body)?.takeIf { it.categoryId in catIds } } })
     }
 
@@ -154,6 +160,14 @@ class MessageRepository(
         }
     }
 
+    /** Re-sorts these senders' messages (used after a sender is put in a group). */
+    suspend fun resortSenders(cores: Collection<String>) = reclassifyCores(cores.filter { it.isNotEmpty() })
+
+    /** "Why would this message go there?": runs the real sorting on a sample without saving anything. */
+    suspend fun explain(sender: String, body: String): Decision = withContext(Dispatchers.Default) {
+        buildPipeline(settings.flow.first()).decide(sender, body)
+    }
+
     // ============================================================ ingest ==
     /** Returns the rows that were actually new (duplicates are skipped). Unsorted messages from NEW numbers are queued for the AI manager. */
     suspend fun ingestAll(items: List<Incoming>): List<MessageEntity> = withContext(Dispatchers.Default) {
@@ -163,6 +177,8 @@ class MessageRepository(
         val p = buildPipeline(s)
         val pending = ArrayList<MessageEntity>(items.size)
         val coresSeenInBatch = HashSet<String>()
+        val seen = ArrayList<ObservationInput>()
+        val history = ArrayList<HistoryEntry>()
         for (i in items) {
             // Same sender+body within 2 minutes = same message (provider vs broadcast timestamps differ slightly).
             if (db.messages().countNear(i.sender, i.body, i.outgoing, i.timestamp - 120_000, i.timestamp + 120_000) > 0) continue
@@ -173,10 +189,28 @@ class MessageRepository(
             // Only unsorted messages from numbers we have never seen go to the AI manager. Everything else is sorted without it.
             val queue = if (prof.backgroundReview && d.source == Source.DEFAULT && d.personId == null && isNewNumber) 1 else 0
             pending += newEntity(i, d, seen = i.alreadyRead || d.markRead, aiState = queue)
+            val senderKnown = d.senderListed || !isNewNumber || d.personId != null || d.source == Source.USER || d.source == Source.PERSON
+            val contentKnown = d.contentKnown || (d.source != Source.DEFAULT && d.source != Source.AI && d.source != Source.LEARNED)
+            seen += ObservationInput(i.sender, i.body, i.timestamp, senderKnown, contentKnown, d.suggestion?.categoryId ?: if (d.source == Source.AI) d.categoryId else null,
+                d.suggestion?.confidence ?: if (d.source == Source.AI) d.confidence else 0f)
+            history += HistoryEntry(ts = i.timestamp, senderCore = core, patternKey = DiscoveryEngine.patternKey(i.body),
+                action = if (d.blocked) RuleAction.BLOCK else if (d.requiresReview) RuleAction.REVIEW else RuleAction.MOVE_TO_CATEGORY,
+                categoryId = d.categoryId, source = d.ruleSource ?: when (d.source) {
+                    Source.AI -> ClassificationSource.AI; Source.LEARNED -> ClassificationSource.LEARNED; Source.MEMORY -> ClassificationSource.MEMORY
+                    Source.PERSON -> ClassificationSource.PERSON; Source.USER, Source.USER_ONE -> ClassificationSource.USER_DECISION
+                    else -> if (d.conflict) ClassificationSource.CONFLICT else ClassificationSource.REVIEW },
+                confidence = d.confidence, explanation = d.explanation, label = d.labels.firstOrNull())
         }
         if (pending.isEmpty()) return@withContext emptyList()
         val ids = db.withTransaction { db.messages().insertAll(pending) }
-        pending.zip(ids).filter { it.second != -1L }.map { (e, id) -> e.copy(id = id) }
+        val inserted = pending.zip(ids).filter { it.second != -1L }.map { (e, id) -> e.copy(id = id) }
+        runCatching {
+            // Only messages that were really new are recorded; a failure here must never lose a message.
+            val okKeys = inserted.map { it.sender to it.timestamp }.toHashSet()
+            rules.observe(seen.filter { (it.sender to it.ts) in okKeys }, s.keepExamples, s.watchKnownSenders)
+            rules.addHistory(history.mapNotNull { h -> inserted.firstOrNull { it.senderCore == h.senderCore && it.timestamp == h.ts }?.let { m -> h.copy(messageId = m.id) } })
+        }
+        inserted
     }
 
     suspend fun ingest(i: Incoming): MessageEntity? = ingestAll(listOf(i)).firstOrNull()
@@ -242,6 +276,13 @@ class MessageRepository(
             }
             updated.chunked(300).forEach { c -> db.withTransaction { db.messages().updateAll(c) } }
             if ("learn" in s.aiCaps) { for (c in cores) db.corrections().upsert(Correction(c, to)) }
+            runCatching {
+                val now = System.currentTimeMillis()
+                for (m in picked.filter { !it.outgoing }) {
+                    if (m.categoryId == to) continue
+                    rules.addFeedback(Feedback(ts = now, kind = FeedbackKind.CORRECTED, senderCore = m.senderCore, patternKey = DiscoveryEngine.patternKey(m.body), fromCategoryId = m.categoryId, toCategoryId = to))
+                }
+            }
             modelAt = 0   // retrain from this move
         }
     }
@@ -429,7 +470,7 @@ class MessageRepository(
         return n
     }
 
-    suspend fun clearLearning() { db.corrections().clear(); forgetLessons() }
+    suspend fun clearLearning() { db.corrections().clear(); rules.clearLearning(); forgetLessons() }
 
     companion object { private const val DEFAULTS_VERSION = 4; const val DELETED_RULE = "From deleted messages" }
 

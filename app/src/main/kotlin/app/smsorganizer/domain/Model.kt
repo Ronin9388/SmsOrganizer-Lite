@@ -121,6 +121,17 @@ data class Decision(
     val locked: Boolean,
     val personId: Long?,
     val suggestion: Suggestion?,
+    /** Plain-language reason for the decision (rules redesign). */
+    val explanation: String = "",
+    /** Nobody was sure: the message waits in New & Unrecognized. */
+    val requiresReview: Boolean = false,
+    val senderListed: Boolean = false,
+    val contentKnown: Boolean = false,
+    val labels: List<String> = emptyList(),
+    val ruleSource: ClassificationSource? = null,
+    val ruleRefId: Long? = null,
+    val blocked: Boolean = false,
+    val conflict: Boolean = false,
 )
 
 object Senders {

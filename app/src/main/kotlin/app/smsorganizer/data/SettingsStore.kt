@@ -71,6 +71,16 @@ data class AppSettings(
     val tabLocked: Set<String> = emptySet(),
     /** Sender cores whose notifications you switched off from the conversation menu. */
     val mutedSenders: Set<String> = emptySet(),
+    // ---- rules redesign ----
+    val classificationMode: ClassificationMode = ClassificationMode.BALANCED,
+    val confAutoAt: Float = 0.90f,
+    val confReviewAt: Float = 0.70f,
+    val confMidAuto: Boolean = false,
+    /** Also queue unfamiliar texts from known senders in New & Unrecognized. */
+    val watchKnownSenders: Boolean = true,
+    /** Keep short example texts in New & Unrecognized (off = only counts and times are stored). */
+    val keepExamples: Boolean = true,
+    val rulesMigrated: Boolean = false,
     /** Days a message stays in Trash before it is erased for good. 0 = keep until you empty it. */
     val trashDays: Int = 30,
     // ---- display ----
@@ -127,6 +137,9 @@ class SettingsStore(private val ctx: Context) {
         val tabAuto = booleanPreferencesKey("tab_auto_move")
         val tabLock = stringSetPreferencesKey("tab_locked")
         val muted = stringSetPreferencesKey("muted_senders")
+        val clsMode = stringPreferencesKey("cls_mode"); val confAuto = floatPreferencesKey("conf_auto"); val confRev = floatPreferencesKey("conf_review")
+        val confMid = booleanPreferencesKey("conf_mid"); val watchKnown = booleanPreferencesKey("watch_known"); val keepEx = booleanPreferencesKey("keep_examples")
+        val rulesMig = booleanPreferencesKey("rules_migrated")
         val preview = intPreferencesKey("preview_lines"); val names = booleanPreferencesKey("contact_names")
         val compact = booleanPreferencesKey("compact_rows"); val font = floatPreferencesKey("font_scale"); val h24 = booleanPreferencesKey("use_24h")
         val lang = stringPreferencesKey("language"); val askRep = booleanPreferencesKey("ask_repeated"); val photos = booleanPreferencesKey("show_photos")
@@ -176,6 +189,9 @@ class SettingsStore(private val ctx: Context) {
             moveWholeSender = p[K.wholeSender] ?: d.moveWholeSender, rejectToJunk = p[K.rejectJunk] ?: d.rejectToJunk,
             senderMemory = p[K.memory] ?: d.senderMemory, confirmDelete = p[K.confirmDel] ?: d.confirmDelete, trashDays = p[K.trashDays] ?: d.trashDays,
             tabAutoMove = p[K.tabAuto] ?: d.tabAutoMove, tabLocked = p[K.tabLock] ?: emptySet(), mutedSenders = p[K.muted] ?: emptySet(),
+            classificationMode = p.enumOf(K.clsMode, d.classificationMode), confAutoAt = p[K.confAuto] ?: d.confAutoAt, confReviewAt = p[K.confRev] ?: d.confReviewAt,
+            confMidAuto = p[K.confMid] ?: d.confMidAuto, watchKnownSenders = p[K.watchKnown] ?: d.watchKnownSenders, keepExamples = p[K.keepEx] ?: d.keepExamples,
+            rulesMigrated = p[K.rulesMig] ?: d.rulesMigrated,
             previewLines = p[K.preview] ?: d.previewLines, showContactNames = p[K.names] ?: d.showContactNames,
             compactRows = p[K.compact] ?: d.compactRows, fontScale = p[K.font] ?: d.fontScale, use24Hour = p[K.h24] ?: d.use24Hour,
             language = p[K.lang] ?: d.language, askRepeated = p[K.askRep] ?: d.askRepeated, showPhotos = p[K.photos] ?: d.showPhotos,
@@ -205,6 +221,8 @@ class SettingsStore(private val ctx: Context) {
         p[K.tapOpen] = s.tapOpensConversation; p[K.readOnOpen] = s.markReadOnOpen; p[K.wholeSender] = s.moveWholeSender
         p[K.rejectJunk] = s.rejectToJunk; p[K.memory] = s.senderMemory; p[K.confirmDel] = s.confirmDelete; p[K.trashDays] = s.trashDays
         p[K.tabAuto] = s.tabAutoMove; p[K.tabLock] = s.tabLocked; p[K.muted] = s.mutedSenders
+        p[K.clsMode] = s.classificationMode.name; p[K.confAuto] = s.confAutoAt; p[K.confRev] = s.confReviewAt; p[K.confMid] = s.confMidAuto
+        p[K.watchKnown] = s.watchKnownSenders; p[K.keepEx] = s.keepExamples; p[K.rulesMig] = s.rulesMigrated
         p[K.preview] = s.previewLines; p[K.names] = s.showContactNames; p[K.compact] = s.compactRows; p[K.font] = s.fontScale; p[K.h24] = s.use24Hour
         p[K.lang] = s.language; p[K.askRep] = s.askRepeated; p[K.photos] = s.showPhotos
         p[K.notify] = s.notifyEnabled; p[K.notifyText] = s.notifyShowText; p[K.otpPop] = s.otpPopup; p[K.otpCopy] = s.otpAutoCopy
