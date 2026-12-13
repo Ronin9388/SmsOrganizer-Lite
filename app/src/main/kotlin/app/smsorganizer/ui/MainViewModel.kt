@@ -217,7 +217,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    val sims = MutableStateFlow<List<app.smsorganizer.sms.SimInfo>>(emptyList())
+    val simPermission = MutableStateFlow(false)
+    fun refreshSims() { val c: android.content.Context = getApplication(); simPermission.value = app.smsorganizer.sms.Sims.hasPermission(c); sims.value = app.smsorganizer.sms.Sims.list(c) }
+
     fun refreshAccess() {
+        refreshSims()
         access.value = computeAccess()
         app.contacts.clear()
         viewModelScope.launch { app.contacts.reload() }
@@ -287,18 +292,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun markThreadSeen(core: String) = viewModelScope.launch { app.repo.markThreadSeen(core) }
     fun observeThread(core: String): Flow<List<MessageEntity>> = dao.observeThread(core)
 
-    fun send(to: String, body: String): Boolean {
-        val err = SmsSender.sendChecked(getApplication(), to.trim(), body.trim())
+    fun send(to: String, body: String, subId: Int = -1): Boolean {
+        val err = SmsSender.sendChecked(getApplication(), to.trim(), body.trim(), subId)
         if (err != null) note.value = err
         return err == null
     }
     /** One text to several people: each gets their own message (it is not a group chat). Paced a little so the phone isn't flooded. */
-    fun sendMany(numbers: List<String>, body: String): Boolean {
+    fun sendMany(numbers: List<String>, body: String, subId: Int = -1): Boolean {
         val valid = numbers.filter { Senders.dialable(it) != null }.distinctBy { Senders.core(it) }
         if (valid.isEmpty()) { note.value = "No valid phone numbers."; return false }
         if (body.isBlank()) { note.value = "Nothing to send."; return false }
         viewModelScope.launch {
-            valid.forEachIndexed { i, n -> SmsSender.sendChecked(getApplication(), n.trim(), body.trim()); if (i < valid.lastIndex) delay(350) }
+            valid.forEachIndexed { i, n -> SmsSender.sendChecked(getApplication(), n.trim(), body.trim(), subId); if (i < valid.lastIndex) delay(350) }
         }
         note.value = "Sending to ${valid.size} people. Each gets their own message."
         return true

@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <!-- Optional, runtime: saved contacts count as approved senders. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Lets you choose which SIM sends a text (dual-SIM phones). -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Runtime on Android 13+. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

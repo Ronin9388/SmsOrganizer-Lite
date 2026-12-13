@@ -50,7 +50,7 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
         if (!s.onboarded) { Onboarding(vm, actions); return@Surface }
         PinGate(vm, Section.APP) {
             val t = thread
-            if (t != null) ThreadScreen(vm, t) else Scaffold(
+            if (t != null) ThreadScreen(vm, t, actions) else Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
                     NavigationBar(containerColor = if (s.look == Look.IOS) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.primaryContainer) {
@@ -104,6 +104,7 @@ private fun ComposeDialog(vm: MainViewModel, actions: Actions, onDismiss: () -> 
     var body by remember { mutableStateOf("") }
     val chosen = remember { mutableStateListOf<Recipient>().also { l -> vm.composePrefill.value.forEach { l += Recipient(it.first, it.second) }; vm.composePrefill.value = emptyList() } }
     var keypad by remember { mutableStateOf(false) }
+    var simChoice by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(access.contacts) { if (access.contacts && contacts.isEmpty()) vm.reloadContacts() }
     androidx.activity.compose.BackHandler { onDismiss() }
     val typed = Senders.dialable(to)
@@ -183,11 +184,12 @@ private fun ComposeDialog(vm: MainViewModel, actions: Actions, onDismiss: () -> 
                 OutlinedTextField(body, { body = it }, placeholder = { Text("Text message") }, maxLines = 5, modifier = Modifier.weight(1f),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
                 Spacer(Modifier.width(8.dp))
+                SimPicker(vm, actions, simChoice, -1) { simChoice = it }
                 FilledIconButton(enabled = recipients.isNotEmpty() && body.isNotBlank(), onClick = {
                     if (recipients.size == 1) {
                         val d = recipients[0]
-                        if (vm.send(d, body)) { vm.openThread(Senders.core(d), d); onDismiss() }
-                    } else if (vm.sendMany(recipients, body)) onDismiss()
+                        if (vm.send(d, body, simChoice ?: -1)) { vm.openThread(Senders.core(d), d); onDismiss() }
+                    } else if (vm.sendMany(recipients, body, simChoice ?: -1)) onDismiss()
                 }, modifier = Modifier.size(52.dp)) { Icon(Icons.AutoMirrored.Outlined.Send, "Send") }
             }
         }

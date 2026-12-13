@@ -33,7 +33,7 @@ import app.smsorganizer.domain.Senders
 /** One conversation: everything this sender sent you and everything you sent them, with a reply box. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
+fun ThreadScreen(vm: MainViewModel, ref: ThreadRef, actions: Actions) {
     // Coming back from the contacts app: pick up the new contact so its name shows and it counts as approved.
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -42,6 +42,7 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
         onDispose { lifecycle.removeObserver(obs) }
     }
     val ctx = LocalContext.current
+    var simChoice by remember(ref.core) { mutableStateOf<Int?>(null) }
     val s by vm.settings.collectAsStateWithLifecycle()
     val names by vm.contactNames.collectAsStateWithLifecycle()
     val photos by vm.contactPhotos.collectAsStateWithLifecycle()
@@ -103,7 +104,8 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                     OutlinedTextField(draft, { draft = it }, placeholder = { Text("Text message") }, modifier = Modifier.weight(1f), maxLines = 5,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = RoundedCornerShape(24.dp))
                     Spacer(Modifier.width(6.dp))
-                    FilledIconButton(enabled = draft.isNotBlank(), onClick = { if (vm.send(address, draft)) draft = "" }) { Icon(Icons.AutoMirrored.Outlined.Send, "Send") }
+                    SimPicker(vm, actions, simChoice, messages.firstOrNull { !it.outgoing && it.subscriptionId >= 0 }?.subscriptionId ?: -1) { simChoice = it }
+                    FilledIconButton(enabled = draft.isNotBlank(), onClick = { if (vm.send(address, draft, simChoice ?: -1)) draft = "" }) { Icon(Icons.AutoMirrored.Outlined.Send, "Send") }
                 }
             } else Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Text("This sender can't receive replies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.navigationBarsPadding().padding(16.dp))
