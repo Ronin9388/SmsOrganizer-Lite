@@ -2,6 +2,18 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "· Sending…" to "· در حال ارسال…",
+    "· Sent" to "· ارسال شد",
+    "· Delivered" to "· تحویل داده شد",
+    "· Failed" to "· ناموفق",
+    "Retry" to "تلاش دوباره",
+    "Not sent." to "ارسال نشد.",
+    "This sender can't receive replies: it has a name, not a phone number." to "این فرستنده نمی‌تواند پاسخ بگیرد: نام دارد، شماره تلفن نیست.",
+    "Nothing to send." to "چیزی برای ارسال نیست.",
+    "No network signal." to "آنتن‌دهی نیست.",
+    "Radio is off (airplane mode?)." to "رادیوی گوشی خاموش است (حالت هواپیما؟).",
+    "Not delivered to the other phone." to "به گوشی مقابل تحویل داده نشد.",
+    "Too many messages sent too fast. Wait and retry." to "پیام‌های زیادی خیلی سریع فرستاده شد. کمی صبر کنید و دوباره امتحان کنید.",
     // rules redesign
     "Rules" to "قوانین",
     "Classification control" to "کنترل دسته‌بندی",

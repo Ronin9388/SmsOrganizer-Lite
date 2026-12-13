@@ -71,6 +71,8 @@
 
         <!-- "Copy code" button on code notifications; only our own PendingIntent can reach it. -->
         <receiver android:name=".notify.CopyCodeReceiver" android:exported="false" />
+        <!-- Sent / delivered reports for messages you send. -->
+        <receiver android:name=".sms.SmsStatusReceiver" android:exported="false" />
         <!-- Delete / Read / Reply buttons under message notifications. -->
         <receiver android:name=".notify.NotificationActionReceiver" android:exported="false" />
 

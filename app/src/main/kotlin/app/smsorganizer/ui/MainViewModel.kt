@@ -285,10 +285,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun observeThread(core: String): Flow<List<MessageEntity>> = dao.observeThread(core)
 
     fun send(to: String, body: String): Boolean {
-        val ok = SmsSender.send(getApplication(), to.trim(), body.trim())
-        if (!ok) note.value = "Couldn't send. Is this the default SMS app?"
-        return ok
+        val err = SmsSender.sendChecked(getApplication(), to.trim(), body.trim())
+        if (err != null) note.value = err
+        return err == null
     }
+    fun retrySend(m: MessageEntity) = SmsSender.retry(getApplication(), m.id)
 
     // ---------- selection & bulk actions ----------
     val selecting = MutableStateFlow(false)

@@ -135,6 +135,23 @@ data class Decision(
 )
 
 object Senders {
+    /** A number the phone can text: Persian/Arabic digits made ASCII, spaces, dashes, brackets and direction marks removed.
+     *  Null for named senders (banks, shops) and anything without digits: those cannot receive a reply. */
+    fun dialable(address: String): String? {
+        val sb = StringBuilder()
+        for (c in address.trim()) when {
+            c in '\u06F0'..'\u06F9' -> sb.append('0' + (c - '\u06F0'))
+            c in '\u0660'..'\u0669' -> sb.append('0' + (c - '\u0660'))
+            c.isDigit() && c.code < 128 -> sb.append(c)
+            c == '+' && sb.isEmpty() -> sb.append(c)
+            c == '*' || c == '#' -> sb.append(c)
+            c.isLetter() -> return null
+            else -> {}
+        }
+        val out = sb.toString()
+        return if (out.count { it.isDigit() } >= 3) out else null
+    }
+
     private val trai = Regex("^[A-Za-z]{2}-(.+)$")
 
     fun kind(address: String): SenderKind {

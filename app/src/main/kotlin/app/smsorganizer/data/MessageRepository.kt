@@ -217,9 +217,12 @@ class MessageRepository(
 
     /** A message you just sent: kept in the conversation. Not de-duplicated (you may send the same text twice). */
     suspend fun recordOutgoing(to: String, body: String, subId: Int, providerId: Long?): Long = withContext(Dispatchers.IO) {
-        val e = outgoingEntity(Incoming(to, body, System.currentTimeMillis(), subId, providerId, outgoing = true))
+        val e = outgoingEntity(Incoming(to, body, System.currentTimeMillis(), subId, providerId, outgoing = true)).copy(sendStatus = 1)
         db.messages().insert(e)
     }
+
+    /** The SIM this conversation last came in on, so replies leave through the same SIM. */
+    suspend fun preferredSubscription(core: String): Int = db.messages().lastSubscription(core) ?: -1
 
     suspend fun markSeen(id: Long) = db.messages().markSeen(id)
     suspend fun markThreadSeen(core: String) = db.messages().markSenderSeen(core)

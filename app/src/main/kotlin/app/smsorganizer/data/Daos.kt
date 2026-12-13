@@ -12,6 +12,12 @@ fun limitArg(n: Int) = if (n <= 0) -1 else n
 
 @Dao
 interface MessageDao {
+    @Query("UPDATE messages SET sendStatus=:status, sendError=:error WHERE id=:id") suspend fun setSendStatus(id: Long, status: Int, error: String?)
+    @Query("UPDATE messages SET sendStatus=2, sendError=NULL WHERE id=:id AND sendStatus NOT IN (-1, 3)") suspend fun markSent(id: Long)
+    @Query("UPDATE messages SET sendStatus=3, sendError=NULL WHERE id=:id AND sendStatus<>-1") suspend fun markDelivered(id: Long)
+    @Query("SELECT * FROM messages WHERE id=:id") suspend fun byId(id: Long): MessageEntity?
+    @Query("SELECT subscriptionId FROM messages WHERE senderCore=:core AND outgoing=0 AND subscriptionId>=0 ORDER BY timestamp DESC LIMIT 1") suspend fun lastSubscription(core: String): Int?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(m: MessageEntity): Long
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAll(m: List<MessageEntity>): List<Long>
     @Update suspend fun update(m: MessageEntity)

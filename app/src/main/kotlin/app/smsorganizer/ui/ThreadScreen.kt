@@ -108,7 +108,13 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                             if (!masked) m.otp?.let { code -> TextButton(onClick = { copySensitive(ctx, code, s.clipboardClearSec); vm.note.value = "Code copied." }, contentPadding = PaddingValues(0.dp)) { Text("Copy code $code", color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) } }
                         }
                     }
-                    Text(formatTime(m.timestamp, s.use24Hour), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(formatTime(m.timestamp, s.use24Hour) + if (mine) when (m.sendStatus) { 1 -> " · Sending…"; 2 -> " · Sent"; 3 -> " · Delivered"; -1 -> " · Failed"; else -> "" } else "",
+                        style = MaterialTheme.typography.labelSmall, color = if (mine && m.sendStatus == -1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+                    if (mine && m.sendStatus == -1) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(m.sendError ?: "Not sent.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.widthIn(max = 220.dp))
+                        TextButton(onClick = { vm.retrySend(m) }) { Text("Retry") }
+                    }
+                    if (mine && m.sendStatus == 2 && m.sendError != null) Text(m.sendError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
         }

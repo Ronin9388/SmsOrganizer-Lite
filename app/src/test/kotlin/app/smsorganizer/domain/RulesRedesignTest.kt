@@ -208,4 +208,12 @@ class RulesRedesignTest {
         val unknown = p(ClassificationMode.MANUAL).decide("NEWCO", "hello there")
         assertTrue(unknown.requiresReview); assertEquals(Source.DEFAULT, unknown.source)
     }
+
+    @Test fun dialableNumbers() {
+        assertEquals("+989121234567", Senders.dialable("+98 912-123 4567"))
+        assertEquals("09121234567", Senders.dialable("\u06F0\u06F9\u06F1\u06F2\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7"))
+        assertEquals("09121234567", Senders.dialable("\u200E(0912) 123\u201045\u200F67"))
+        assertNull(Senders.dialable("AX-HDFCBK")); assertNull(Senders.dialable("12"))
+        assertEquals("*100#", Senders.dialable("*100#"))
+    }
 }

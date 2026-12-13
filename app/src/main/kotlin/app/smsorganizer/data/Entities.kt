@@ -1,5 +1,6 @@
 package app.smsorganizer.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -40,6 +41,9 @@ data class MessageEntity(
     val pinned: Boolean = false,
     /** Set by hand (ARCHIVE or TRASH). Re-sorting never overrides it. */
     val manualBucket: String? = null,
+    /** Messages you sent: 0 unknown/old, 1 sending, 2 sent, 3 delivered, -1 failed. */
+    @ColumnInfo(defaultValue = "0") val sendStatus: Int = 0,
+    val sendError: String? = null,
 )
 
 @Entity(tableName = "categories")

@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         Correction::class, ProposalEntity::class, AiLogEntity::class,
         NumberGroupEntity::class, NumberEntryEntity::class, ContentGroupEntity::class, ContentRuleEntity::class, CombinedRuleEntity::class,
         ObservationEntity::class, HistoryEntity::class, FeedbackEntity::class, PatternEntity::class, RuleVersionEntity::class],
-    version = 3, exportSchema = true,
+    version = 4, exportSchema = true,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun messages(): MessageDao
@@ -65,7 +65,15 @@ abstract class AppDb : RoomDatabase() {
             }
         }
 
+        /** v3 -> v4: delivery status of messages you send. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN sendStatus INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE messages ADD COLUMN sendError TEXT")
+            }
+        }
+
         // No destructive-migration fallback: when not the default app this DB may hold the only copy of the user's state.
-        fun build(ctx: Context): AppDb = Room.databaseBuilder(ctx, AppDb::class.java, "organizer.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        fun build(ctx: Context): AppDb = Room.databaseBuilder(ctx, AppDb::class.java, "organizer.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
     }
 }
