@@ -145,9 +145,14 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                                 if (n > 0) {
                                     Spacer(Modifier.width(6.dp))
                                     // Unread counter: filled circle that contrasts with the tab, so it reads on both selected and unselected tabs.
-                                    Surface(shape = CircleShape, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                        contentColor = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary) {
-                                        Text(if (n > 99) "99+" else n.toString(), maxLines = 1, softWrap = false, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
+                                    // Fixed height so the tab never grows; a pill that stays round for one digit and widens for 99+.
+                                    Surface(shape = RoundedCornerShape(9.dp), color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                        contentColor = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.height(18.dp).widthIn(min = 18.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(if (n > 99) "99+" else n.toString(), maxLines = 1, softWrap = false, fontSize = 11.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 5.dp))
+                                        }
                                     }
                                 }
                             }
@@ -211,7 +216,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                 if (messages.isEmpty()) {
                     Text(if (query.isBlank()) "Nothing here." else "No matches.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp))
                 } else {
-                    LazyColumn(Modifier.weight(1f)) {
+                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
                         items(messages, key = { it.id }) { m ->
                             val masked = m.locked && vm.pinSet && !unlocked
                             // Swipe actions: the Archive tab has fixed restore/delete swipes; everywhere else they come from Settings.

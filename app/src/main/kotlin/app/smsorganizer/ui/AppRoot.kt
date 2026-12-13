@@ -91,79 +91,89 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
 private data class Recipient(val name: String?, val number: String)
 
 /**
- * New message, the way most messaging apps do it: a "To" line (type a name or number, or pick from your contacts), the contact
- * list underneath, and the message box with a send button at the bottom. Picking a contact turns it into a chip.
+ * New message, the way most messaging apps do it: a "To" line where every person you add becomes a chip (type a name or number, or
+ * pick from your contacts), the contact list underneath, and the message box with a send button at the bottom.
+ * Several people each get their own text; it is not a group chat.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComposeDialog(vm: MainViewModel, actions: Actions, onDismiss: () -> Unit) {
     val access by vm.access.collectAsStateWithLifecycle()
     val contacts by vm.deviceContacts.collectAsStateWithLifecycle()
     var to by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
-    var chosen by remember { mutableStateOf<Recipient?>(null) }
+    val chosen = remember { mutableStateListOf<Recipient>().also { l -> vm.composePrefill.value.forEach { l += Recipient(it.first, it.second) }; vm.composePrefill.value = emptyList() } }
     var keypad by remember { mutableStateOf(false) }
     LaunchedEffect(access.contacts) { if (access.contacts && contacts.isEmpty()) vm.reloadContacts() }
     androidx.activity.compose.BackHandler { onDismiss() }
     val typed = Senders.dialable(to)
-    val list = remember(to, contacts) {
-        if (to.isBlank()) contacts.sortedBy { it.name.lowercase() } else vm.searchContacts(to).let { r -> if (r.size >= 30) vm.searchContacts(to).take(30) else r }
+    val have = chosen.map { Senders.core(it.number) }.toSet()
+    val list = remember(to, contacts, chosen.size) {
+        (if (to.isBlank()) contacts.sortedBy { it.name.lowercase() } else vm.searchContacts(to, 40)).filter { Senders.core(it.number) !in have }
     }
-    val dest = chosen?.number ?: typed
     val toFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { toFocus.requestFocus() } }
-    fun pick(r: Recipient) { chosen = r; to = "" }
+    fun add(r: Recipient) {
+        if (chosen.size >= 50) { vm.note.value = "Up to 50 people at a time."; return }
+        if (Senders.core(r.number) !in have) chosen += r
+        to = ""
+    }
+    // Everyone who will get the text, including a number typed but not yet turned into a chip.
+    val recipients = chosen.map { it.number } + listOfNotNull(typed?.takeIf { Senders.core(it) !in have })
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                 Text("New message", style = MaterialTheme.typography.titleLarge)
             }
-            // ---- To line ----
+            // ---- To line: chips + the field ----
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("To", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
-                val c = chosen
-                if (c != null) {
-                    InputChip(selected = false, onClick = { chosen = null }, label = { Text(c.name?.takeIf { it.isNotBlank() } ?: c.number, maxLines = 1) },
-                        trailingIcon = { Icon(Icons.Outlined.Close, "Remove", Modifier.size(16.dp)) }, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.weight(1f))
-                } else {
-                    TextField(to, { to = it }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(toFocus),
-                        placeholder = { Text("Type a name or number") },
+                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
+                    chosen.forEach { c ->
+                        InputChip(selected = false, onClick = { chosen.remove(c) }, label = { Text(c.name?.takeIf { it.isNotBlank() } ?: c.number, maxLines = 1) },
+                            trailingIcon = { Icon(Icons.Outlined.Close, "Remove", Modifier.size(16.dp)) })
+                    }
+                    TextField(to, { v ->
+                        // A comma, semicolon or new line finishes a recipient.
+                        if (v.endsWith(",") || v.endsWith(";") || v.endsWith("\n") || v.endsWith("\u060C")) { Senders.dialable(v.dropLast(1))?.let { add(Recipient(null, it)) } ?: run { to = v.dropLast(1) } } else to = v
+                    }, singleLine = true, modifier = Modifier.widthIn(min = 150.dp).focusRequester(toFocus),
+                        placeholder = { Text(if (chosen.isEmpty()) "Type a name or number" else "Add another") },
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = if (keypad) androidx.compose.ui.text.input.KeyboardType.Phone else androidx.compose.ui.text.input.KeyboardType.Text,
                             imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { typed?.let { pick(Recipient(null, it)) } }),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { typed?.let { add(Recipient(null, it)) } }),
                         colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
-                    IconButton(onClick = { keypad = !keypad }) { Icon(if (keypad) Icons.Outlined.Keyboard else Icons.Outlined.Dialpad, if (keypad) "Keyboard" else "Keypad") }
                 }
+                IconButton(onClick = { keypad = !keypad }) { Icon(if (keypad) Icons.Outlined.Keyboard else Icons.Outlined.Dialpad, if (keypad) "Keyboard" else "Keypad") }
             }
             HorizontalDivider()
+            if (recipients.size > 1) Text("Each person gets their own text. Replies come back to you one by one; it isn't a group chat.", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp, 6.dp))
             // ---- who: typed number, then contacts ----
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                if (chosen == null) {
-                    if (typed != null) item(key = "typed") {
-                        Row(Modifier.fillMaxWidth().clickable { pick(Recipient(null, typed)) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(16.dp))
-                            Column { Text("Send to $typed"); Text("Phone number", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        }
+                if (typed != null && Senders.core(typed) !in have) item(key = "typed") {
+                    Row(Modifier.fillMaxWidth().clickable { add(Recipient(null, typed)) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(16.dp))
+                        Column { Text("Send to $typed"); Text("Phone number", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    if (!access.contacts) item(key = "perm") {
-                        TextButton(onClick = { actions.requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS)) }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Allow contacts to search by name") }
-                    }
-                    if (access.contacts && list.isEmpty() && to.isNotBlank() && typed == null) item(key = "none") {
-                        Text("No contacts match.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (list.isNotEmpty()) item(key = "hdr") { Text("Contacts", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
-                    items(list, key = { it.name + "|" + it.number }) { c ->
-                        Row(Modifier.fillMaxWidth().clickable { pick(Recipient(c.name, c.number)) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Avatar(c.name.ifBlank { c.number }, c.photo, 40.dp)
-                            Spacer(Modifier.width(16.dp))
-                            Column {
-                                Text(c.name.ifBlank { c.number }, maxLines = 1)
-                                Text(c.number, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            }
+                }
+                if (!access.contacts) item(key = "perm") {
+                    TextButton(onClick = { actions.requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS)) }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Allow contacts to search by name") }
+                }
+                if (access.contacts && list.isEmpty() && to.isNotBlank() && typed == null) item(key = "none") {
+                    Text("No contacts match.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (list.isNotEmpty()) item(key = "hdr") { Text("Contacts", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+                items(list, key = { it.name + "|" + it.number }) { c ->
+                    Row(Modifier.fillMaxWidth().clickable { add(Recipient(c.name, c.number)) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Avatar(c.name.ifBlank { c.number }, c.photo, 40.dp)
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(c.name.ifBlank { c.number }, maxLines = 1)
+                            Text(c.number, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
                 }
@@ -173,9 +183,11 @@ private fun ComposeDialog(vm: MainViewModel, actions: Actions, onDismiss: () -> 
                 OutlinedTextField(body, { body = it }, placeholder = { Text("Text message") }, maxLines = 5, modifier = Modifier.weight(1f),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton(enabled = dest != null && body.isNotBlank(), onClick = {
-                    val d = dest ?: return@FilledIconButton
-                    if (vm.send(d, body)) { vm.openThread(Senders.core(d), d); onDismiss() }
+                FilledIconButton(enabled = recipients.isNotEmpty() && body.isNotBlank(), onClick = {
+                    if (recipients.size == 1) {
+                        val d = recipients[0]
+                        if (vm.send(d, body)) { vm.openThread(Senders.core(d), d); onDismiss() }
+                    } else if (vm.sendMany(recipients, body)) onDismiss()
                 }, modifier = Modifier.size(52.dp)) { Icon(Icons.AutoMirrored.Outlined.Send, "Send") }
             }
         }

@@ -1,7 +1,9 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 package app.smsorganizer.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,6 +44,7 @@ fun PeopleScreen(vm: MainViewModel, actions: Actions) {
     var q by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Person?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var sendTo by remember { mutableStateOf<Person?>(null) }
     var addAll by remember { mutableStateOf(false) }
     var filing by remember { mutableStateOf<String?>(null) }   // "" = everyone, otherwise a group name
     val allPeople = remember(people) { people.map { it to it.toDomain() } }
@@ -52,7 +55,7 @@ fun PeopleScreen(vm: MainViewModel, actions: Actions) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp)) {
             item {
                 Text("People", fontSize = if (s.look == Look.IOS) 28.sp else 22.sp, fontWeight = if (s.look == Look.IOS) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(bottom = 4.dp))
-                Text("People you know are approved senders, never junked, and can have their own list, notification style and PIN lock.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tap a person to message them; long-press to edit. People you know are approved senders, never junked, and can have their own list, notification style and PIN lock.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(q, { q = it }, label = { Text("Search people or numbers") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
                 if (allPeople.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                     FilterChip(groupFilter == null, { groupFilter = null }, { Text("All") })
@@ -76,7 +79,7 @@ fun PeopleScreen(vm: MainViewModel, actions: Actions) {
                 items(list, key = { it.first.id }) { (e, p) ->
                     val hide = p.locked && vm.pinSet && !unlocked
                     SectionCard {
-                        Row(Modifier.clickable(enabled = !hide) { editing = p }, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.combinedClickable(enabled = !hide, onClick = { if (p.numbers.size == 1) vm.startCompose(p.name to p.numbers[0]) else sendTo = p }, onLongClick = { editing = p }), verticalAlignment = Alignment.CenterVertically) {
                             Avatar(if (hide) "*" else p.name, if (hide || !s.showPhotos) null else p.numbers.firstNotNullOfOrNull { photos[app.smsorganizer.domain.Senders.core(it)] }, 44.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -95,6 +98,11 @@ fun PeopleScreen(vm: MainViewModel, actions: Actions) {
             if (people.isEmpty()) item { Text("No one yet. Add people manually or import from your contacts.", modifier = Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         ExtendedFloatingActionButton(onClick = { editing = Person(name = "", numbers = emptyList()) }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Add person") }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
+    }
+    sendTo?.let { p ->
+        AlertDialog(onDismissRequest = { sendTo = null }, title = { Text("Send message to ${p.name}") },
+            text = { Column { p.numbers.forEach { n -> TextButton(onClick = { sendTo = null; vm.startCompose(p.name to n) }) { Text(n) } } } },
+            confirmButton = {}, dismissButton = { TextButton(onClick = { sendTo = null }) { Text("Cancel") } })
     }
     editing?.let { p -> PersonEditor(p, vm, people.firstOrNull { it.id == p.id }) { editing = null } }
     if (picking) ContactPicker(vm) { picking = false }

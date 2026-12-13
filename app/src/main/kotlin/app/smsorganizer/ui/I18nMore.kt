@@ -2,6 +2,11 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "Add another" to "افزودن نفر دیگر",
+    "Each person gets their own text. Replies come back to you one by one; it isn't a group chat." to "هر نفر پیامک جداگانه خودش را می‌گیرد. پاسخ‌ها یکی‌یکی به شما برمی‌گردد؛ گفتگوی گروهی نیست.",
+    "No valid phone numbers." to "شماره تلفن معتبری نیست.",
+    "Up to 50 people at a time." to "حداکثر ۵۰ نفر در هر بار.",
+    "Tap a person to message them; long-press to edit. People you know are approved senders, never junked, and can have their own list, notification style and PIN lock." to "روی یک مخاطب بزنید تا پیام بدهید؛ برای ویرایش نگه دارید. مخاطبان تأییدشده‌اند، هرگز هرزنامه حساب نمی‌شوند و می‌توانند فهرست، اعلان و قفل رمز جداگانه داشته باشند.",
     "To" to "به",
     "Type a name or number" to "نام یا شماره را بنویسید",
     "Text message" to "پیامک",
@@ -207,6 +212,8 @@ internal val faMore: Map<String, String> = mapOf(
 )
 
 internal val morePatterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
+    Regex("""Sending to (\d+) people\. Each gets their own message\.""") to { m -> "ارسال به ${m.groupValues[1]} نفر. هرکدام پیام جداگانه می‌گیرد." },
+    Regex("""Send message to (.+)""") to { m -> "ارسال پیام به ${m.groupValues[1]}" },
     Regex("""Send to (.+)""") to { m -> "ارسال به ${m.groupValues[1]}" },
     Regex("""(\d+) numbers are also in another group\.""") to { m -> "${m.groupValues[1]} شماره در گروه دیگری هم هست." },
     Regex("""(\d+) waiting for you""") to { m -> "${m.groupValues[1]} مورد منتظر شماست" },

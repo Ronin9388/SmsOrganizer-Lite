@@ -135,7 +135,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val contactNames: StateFlow<Map<String, String>> = app.contacts.names
     val deviceContacts: StateFlow<List<DeviceContact>> = app.contacts.all
     val contactPhotos: StateFlow<Map<String, String>> = app.contacts.photos
-    fun searchContacts(q: String) = app.contacts.search(q)
+    fun searchContacts(q: String, limit: Int = 30) = app.contacts.search(q, limit)
     fun reloadContacts() = viewModelScope.launch { app.contacts.reload() }
 
     val tabKeys: StateFlow<List<TabKey>> = combine(settings, categories, unreadByList) { s, c, unread ->
@@ -257,6 +257,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ---------- navigation: conversation, compose, OTP popup ----------
     val thread = MutableStateFlow<ThreadRef?>(null)
     val composeOpen = MutableStateFlow(false)
+    /** Recipients (name, number) to start the New message screen with, e.g. from a tap on a person. */
+    val composePrefill = MutableStateFlow<List<Pair<String?, String>>>(emptyList())
+    fun startCompose(vararg to: Pair<String?, String>) { composePrefill.value = to.toList(); composeOpen.value = true }
     val otpCurrent = MutableStateFlow<MessageEntity?>(null)
     val otpList = MutableStateFlow<List<MessageEntity>?>(null)
 
@@ -288,6 +291,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val err = SmsSender.sendChecked(getApplication(), to.trim(), body.trim())
         if (err != null) note.value = err
         return err == null
+    }
+    /** One text to several people: each gets their own message (it is not a group chat). Paced a little so the phone isn't flooded. */
+    fun sendMany(numbers: List<String>, body: String): Boolean {
+        val valid = numbers.filter { Senders.dialable(it) != null }.distinctBy { Senders.core(it) }
+        if (valid.isEmpty()) { note.value = "No valid phone numbers."; return false }
+        if (body.isBlank()) { note.value = "Nothing to send."; return false }
+        viewModelScope.launch {
+            valid.forEachIndexed { i, n -> SmsSender.sendChecked(getApplication(), n.trim(), body.trim()); if (i < valid.lastIndex) delay(350) }
+        }
+        note.value = "Sending to ${valid.size} people. Each gets their own message."
+        return true
     }
     fun retrySend(m: MessageEntity) = SmsSender.retry(getApplication(), m.id)
 
