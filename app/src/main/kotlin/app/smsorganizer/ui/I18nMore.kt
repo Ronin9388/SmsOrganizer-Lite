@@ -2,6 +2,7 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "Send with" to "ارسال با",
     "Choose SIM" to "انتخاب سیم‌کارت",
     "Add to contact list" to "افزودن به فهرست مخاطبان",
     "No contacts app found." to "برنامه مخاطبین پیدا نشد.",
