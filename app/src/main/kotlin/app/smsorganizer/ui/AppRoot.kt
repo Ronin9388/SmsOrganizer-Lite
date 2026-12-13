@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -85,39 +88,96 @@ fun AppRoot(vm: MainViewModel, actions: Actions) {
     }
 }
 
-/** New message: type a number, or search your contacts by name or number. */
+private data class Recipient(val name: String?, val number: String)
+
+/**
+ * New message, the way most messaging apps do it: a "To" line (type a name or number, or pick from your contacts), the contact
+ * list underneath, and the message box with a send button at the bottom. Picking a contact turns it into a chip.
+ */
 @Composable
 private fun ComposeDialog(vm: MainViewModel, actions: Actions, onDismiss: () -> Unit) {
     val access by vm.access.collectAsStateWithLifecycle()
     val contacts by vm.deviceContacts.collectAsStateWithLifecycle()
     var to by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
-    val suggestions = remember(to, contacts) { if (to.isBlank()) emptyList() else vm.searchContacts(to).take(5) }
+    var chosen by remember { mutableStateOf<Recipient?>(null) }
+    var keypad by remember { mutableStateOf(false) }
     LaunchedEffect(access.contacts) { if (access.contacts && contacts.isEmpty()) vm.reloadContacts() }
-    AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("New message") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(to, { to = it }, label = { Text("To (number or contact name)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (!access.contacts) TextButton(onClick = { actions.requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS)) }) { Text("Allow contacts to search by name") }
-                if (suggestions.isNotEmpty()) LazyColumn(Modifier.heightIn(max = 180.dp)) {
-                    items(suggestions) { c ->
-                        Column(Modifier.fillMaxWidth().clickable { to = c.number }.padding(vertical = 6.dp)) {
-                            Text(c.name.ifBlank { c.number }, maxLines = 1)
-                            Text(c.number, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.activity.compose.BackHandler { onDismiss() }
+    val typed = Senders.dialable(to)
+    val list = remember(to, contacts) {
+        if (to.isBlank()) contacts.sortedBy { it.name.lowercase() } else vm.searchContacts(to).let { r -> if (r.size >= 30) vm.searchContacts(to).take(30) else r }
+    }
+    val dest = chosen?.number ?: typed
+    val toFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { toFocus.requestFocus() } }
+    fun pick(r: Recipient) { chosen = r; to = "" }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                Text("New message", style = MaterialTheme.typography.titleLarge)
+            }
+            // ---- To line ----
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("To", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(12.dp))
+                val c = chosen
+                if (c != null) {
+                    InputChip(selected = false, onClick = { chosen = null }, label = { Text(c.name?.takeIf { it.isNotBlank() } ?: c.number, maxLines = 1) },
+                        trailingIcon = { Icon(Icons.Outlined.Close, "Remove", Modifier.size(16.dp)) }, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    TextField(to, { to = it }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(toFocus),
+                        placeholder = { Text("Type a name or number") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = if (keypad) androidx.compose.ui.text.input.KeyboardType.Phone else androidx.compose.ui.text.input.KeyboardType.Text,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { typed?.let { pick(Recipient(null, it)) } }),
+                        colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+                    IconButton(onClick = { keypad = !keypad }) { Icon(if (keypad) Icons.Outlined.Keyboard else Icons.Outlined.Dialpad, if (keypad) "Keyboard" else "Keypad") }
+                }
+            }
+            HorizontalDivider()
+            // ---- who: typed number, then contacts ----
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                if (chosen == null) {
+                    if (typed != null) item(key = "typed") {
+                        Row(Modifier.fillMaxWidth().clickable { pick(Recipient(null, typed)) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(16.dp))
+                            Column { Text("Send to $typed"); Text("Phone number", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                    }
+                    if (!access.contacts) item(key = "perm") {
+                        TextButton(onClick = { actions.requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS)) }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Allow contacts to search by name") }
+                    }
+                    if (access.contacts && list.isEmpty() && to.isNotBlank() && typed == null) item(key = "none") {
+                        Text("No contacts match.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (list.isNotEmpty()) item(key = "hdr") { Text("Contacts", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+                    items(list, key = { it.name + "|" + it.number }) { c ->
+                        Row(Modifier.fillMaxWidth().clickable { pick(Recipient(c.name, c.number)) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Avatar(c.name.ifBlank { c.number }, c.photo, 40.dp)
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                Text(c.name.ifBlank { c.number }, maxLines = 1)
+                                Text(c.number, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
                         }
                     }
                 }
-                OutlinedTextField(body, { body = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth(), maxLines = 5)
             }
-        },
-        confirmButton = {
-            // A typed name sends to the best matching contact.
-            val dest = if (to.any { it.isDigit() }) to.trim() else suggestions.firstOrNull()?.number.orEmpty()
-            TextButton(enabled = dest.isNotBlank() && body.isNotBlank(), onClick = {
-                if (vm.send(dest, body)) { vm.openThread(Senders.core(dest), dest); onDismiss() }
-            }) { Text("Send") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+            // ---- message bar ----
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+                OutlinedTextField(body, { body = it }, placeholder = { Text("Text message") }, maxLines = 5, modifier = Modifier.weight(1f),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                Spacer(Modifier.width(8.dp))
+                FilledIconButton(enabled = dest != null && body.isNotBlank(), onClick = {
+                    val d = dest ?: return@FilledIconButton
+                    if (vm.send(d, body)) { vm.openThread(Senders.core(d), d); onDismiss() }
+                }, modifier = Modifier.size(52.dp)) { Icon(Icons.AutoMirrored.Outlined.Send, "Send") }
+            }
+        }
+    }
 }

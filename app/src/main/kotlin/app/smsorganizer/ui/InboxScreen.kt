@@ -77,6 +77,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
     val inArchive = sel == TabKey.Archive
     val previewLines = if (s.previewLines > 0) s.previewLines else perf.previewLines
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().tabSwipe(onNext = { stepTab(1) }, onPrevious = { stepTab(-1) })) {
         if (selecting) {
             // ---- selection bar: select all + the actions for the picked messages ----
@@ -105,7 +106,6 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                 Text(if (ios) "Messages" else "Inbox", fontSize = if (ios) 28.sp else 22.sp, fontWeight = if (ios) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
                 IconButton(onClick = { vm.showOtpList() }) { Icon(Icons.Outlined.Key, "Recent codes") }
                 IconButton(onClick = { vm.enterSelectMode() }) { Icon(Icons.Outlined.SelectAll, "Select") }
-                IconButton(onClick = { vm.composeOpen.value = true }) { Icon(Icons.Outlined.Edit, "New message") }
             }
         }
 
@@ -246,6 +246,10 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
             }
         }
         if (gate != null) PinGate(vm, gate, body) else body()
+    }
+    // The round "+" every messaging app has: start a new conversation.
+    if (!selecting) FloatingActionButton(onClick = { vm.composeOpen.value = true }, shape = androidx.compose.foundation.shape.CircleShape,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) { Icon(Icons.Outlined.Add, "New message") }
     }
 
     pinFor?.let { PinDialog(vm, onDismiss = { pinFor = null }, onOk = { pinFor = null }) }

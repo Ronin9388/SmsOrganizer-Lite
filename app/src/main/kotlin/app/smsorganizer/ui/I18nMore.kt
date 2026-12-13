@@ -2,6 +2,15 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "To" to "به",
+    "Type a name or number" to "نام یا شماره را بنویسید",
+    "Text message" to "پیامک",
+    "Phone number" to "شماره تلفن",
+    "Contacts" to "مخاطبان",
+    "No contacts match." to "مخاطبی پیدا نشد.",
+    "Keypad" to "صفحه‌کلید عددی",
+    "Keyboard" to "صفحه‌کلید",
+    "Back" to "بازگشت",
     "· Sending…" to "· در حال ارسال…",
     "· Sent" to "· ارسال شد",
     "· Delivered" to "· تحویل داده شد",
@@ -198,6 +207,7 @@ internal val faMore: Map<String, String> = mapOf(
 )
 
 internal val morePatterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
+    Regex("""Send to (.+)""") to { m -> "ارسال به ${m.groupValues[1]}" },
     Regex("""(\d+) numbers are also in another group\.""") to { m -> "${m.groupValues[1]} شماره در گروه دیگری هم هست." },
     Regex("""(\d+) waiting for you""") to { m -> "${m.groupValues[1]} مورد منتظر شماست" },
     Regex("""(\d+) groups · (\d+) numbers""") to { m -> "${m.groupValues[1]} گروه · ${m.groupValues[2]} شماره" },
