@@ -2,6 +2,8 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "Add to contact list" to "افزودن به فهرست مخاطبان",
+    "No contacts app found." to "برنامه مخاطبین پیدا نشد.",
     "Add another" to "افزودن نفر دیگر",
     "Each person gets their own text. Replies come back to you one by one; it isn't a group chat." to "هر نفر پیامک جداگانه خودش را می‌گیرد. پاسخ‌ها یکی‌یکی به شما برمی‌گردد؛ گفتگوی گروهی نیست.",
     "No valid phone numbers." to "شماره تلفن معتبری نیست.",

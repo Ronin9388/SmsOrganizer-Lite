@@ -1,6 +1,9 @@
 package app.smsorganizer.ui
 
+import android.content.Intent
+import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -31,6 +34,13 @@ import app.smsorganizer.domain.Senders
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
+    // Coming back from the contacts app: pick up the new contact so its name shows and it counts as approved.
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && vm.access.value.contacts) vm.reloadContacts() }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
     val ctx = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
     val names by vm.contactNames.collectAsStateWithLifecycle()
@@ -64,7 +74,18 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef) {
                 actions = {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(menu, { menu = false }, modifier = Modifier.widthIn(min = 200.dp, max = 320.dp)) {
-                        DropdownMenuItem(text = { Text("Approve sender") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.approve(it) } })
+                        // A real phone number: add it to the phone's contacts (opens the system "add contact" screen). Named senders (banks, shops) can only be approved.
+                        val dial = Senders.dialable(address)
+                        if (dial != null) DropdownMenuItem(text = { Text("Add to contact list") }, onClick = {
+                            menu = false
+                            val i = Intent(Intent.ACTION_INSERT_OR_EDIT).apply {
+                                type = ContactsContract.Contacts.CONTENT_ITEM_TYPE
+                                putExtra(ContactsContract.Intents.Insert.PHONE, dial)
+                                putExtra(ContactsContract.Intents.Insert.PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+                            }
+                            runCatching { ctx.startActivity(i) }.onFailure { vm.note.value = "No contacts app found." }
+                        })
+                        else DropdownMenuItem(text = { Text("Approve sender") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.approve(it) } })
                         DropdownMenuItem(text = { Text("Move to People") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.moveSender(it, app.smsorganizer.domain.Cats.PEOPLE) } })
                         DropdownMenuItem(text = { Text("Move to Junk") }, onClick = { menu = false; messages.firstOrNull { !it.outgoing }?.let { vm.junkSender(it); vm.closeThread() } })
                         val muted = ref.core in s.mutedSenders
