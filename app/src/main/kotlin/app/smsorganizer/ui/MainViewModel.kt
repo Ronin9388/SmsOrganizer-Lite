@@ -19,6 +19,8 @@ import app.smsorganizer.data.*
 import app.smsorganizer.domain.*
 import app.smsorganizer.sms.DefaultSmsRole
 import app.smsorganizer.sms.SmsImporter
+import app.smsorganizer.sms.SimInfo
+import app.smsorganizer.sms.Sims
 import app.smsorganizer.sms.SmsSender
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -217,9 +219,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    val sims = MutableStateFlow<List<app.smsorganizer.sms.SimInfo>>(emptyList())
+    val sims = MutableStateFlow<List<SimInfo>>(emptyList())
     val simPermission = MutableStateFlow(false)
-    fun refreshSims() { val c: android.content.Context = getApplication(); simPermission.value = app.smsorganizer.sms.Sims.hasPermission(c); sims.value = app.smsorganizer.sms.Sims.list(c) }
+    fun refreshSims() { val c: android.content.Context = getApplication(); simPermission.value = Sims.hasPermission(c); sims.value = Sims.list(c) }
 
     fun refreshAccess() {
         refreshSims()
