@@ -42,6 +42,9 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef, actions: Actions) {
         onDispose { lifecycle.removeObserver(obs) }
     }
     val ctx = LocalContext.current
+    // On a dual-SIM phone each message shows which SIM it came in on or went out from.
+    val simsNow by vm.sims.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshSims() }
     val s by vm.settings.collectAsStateWithLifecycle()
     val names by vm.contactNames.collectAsStateWithLifecycle()
     val photos by vm.contactPhotos.collectAsStateWithLifecycle()
@@ -129,7 +132,7 @@ fun ThreadScreen(vm: MainViewModel, ref: ThreadRef, actions: Actions) {
                             if (!masked) m.otp?.let { code -> TextButton(onClick = { copySensitive(ctx, code, s.clipboardClearSec); vm.note.value = "Code copied." }, contentPadding = PaddingValues(0.dp)) { Text("Copy code $code", color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) } }
                         }
                     }
-                    Text(formatTime(m.timestamp, s.use24Hour) + if (mine) when (m.sendStatus) { 1 -> " · Sending…"; 2 -> " · Sent"; 3 -> " · Delivered"; -1 -> " · Failed"; else -> "" } else "",
+                    Text(formatTime(m.timestamp, s.use24Hour) + (simsNow.firstOrNull { it.subId == m.subscriptionId }?.takeIf { simsNow.size >= 2 }?.let { " · SIM ${it.slot + 1}" } ?: "") + if (mine) when (m.sendStatus) { 1 -> " · Sending…"; 2 -> " · Sent"; 3 -> " · Delivered"; -1 -> " · Failed"; else -> "" } else "",
                         style = MaterialTheme.typography.labelSmall, color = if (mine && m.sendStatus == -1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
                     if (mine && m.sendStatus == -1) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(m.sendError ?: "Not sent.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.widthIn(max = 220.dp))
