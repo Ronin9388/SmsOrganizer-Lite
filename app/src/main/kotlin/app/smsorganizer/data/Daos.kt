@@ -48,6 +48,10 @@ interface MessageDao {
     @Query("SELECT * FROM messages WHERE bucket='PRIMARY' AND outgoing=0 AND categoryId=:c ORDER BY pinned DESC, timestamp DESC LIMIT :n")
     fun observeCategory(c: String, n: Int): Flow<List<MessageEntity>>
 
+    /** Everything that can be searched, whatever list it lives in (Junk, Archive, Pending and all lists). */
+    @Query("SELECT * FROM messages WHERE bucket!='TRASH' ORDER BY timestamp DESC LIMIT :n")
+    fun observeSearchPool(n: Int): Flow<List<MessageEntity>>
+
     @Query("SELECT * FROM messages WHERE bucket='JUNK' ORDER BY pinned DESC, timestamp DESC LIMIT :n")
     fun observeJunk(n: Int): Flow<List<MessageEntity>>
 

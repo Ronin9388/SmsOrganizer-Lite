@@ -190,6 +190,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun removePin() { app.settings.update { copy(pinRecord = null, lockedSections = emptySet()) }; unlocked.value = false }
 
     // ---------- messages ----------
+    private val SEARCH_POOL = 30_000
+    private val SEARCH_RESULTS = 400
     private val listLimit = perf.map { limitArg(it.listLimit) }.distinctUntilChanged()
 
     private fun flowFor(key: TabKey, n: Int): Flow<List<MessageEntity>> = when (key) {
@@ -200,9 +202,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         TabKey.Pending -> dao.observePending(n)
     }
 
-    val messages: StateFlow<List<MessageEntity>> = combine(selected, listLimit) { k, n -> k to n }.flatMapLatest { (key, n) -> flowFor(key, n) }.combine(query) { list, q ->
-        // Masked (locked) messages never match a search, so search can't be used to probe hidden content.
-        if (q.isBlank()) list else list.filter { !isMasked(it) && (it.body.contains(q, true) || it.sender.contains(q, true) || (app.contacts.nameFor(it.sender)?.contains(q, true) == true)) }
+    /**
+     * The list on screen. Normally the selected tab; while you search, EVERY list is searched (Junk, Archive, Pending, People...)
+     * so a contact is found wherever its messages were sorted. Matches the text, the sender, the contact name and your People names.
+     */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    val messages: StateFlow<List<MessageEntity>> = combine(selected, listLimit, query.debounce(120)) { k, n, q -> Triple(k, n, q) }.flatMapLatest { (key, n, q) ->
+        if (q.isBlank()) flowFor(key, n)
+        else combine(dao.observeSearchPool(SEARCH_POOL), people, app.contacts.names) { all, ppl, names ->
+            val personCores = ppl.filter { it.name.contains(q, true) }.flatMap { p -> p.numbers.map { Senders.core(it) } }.toSet()
+            // Masked (locked) messages never match a search, so search can't be used to probe hidden content.
+            all.asSequence().filter { m ->
+                !isMasked(m) && (m.body.contains(q, true) || m.sender.contains(q, true) || m.senderCore in personCores ||
+                    (names[m.senderCore]?.contains(q, true) == true))
+            }.take(SEARCH_RESULTS).toList()
+        }.flowOn(Dispatchers.Default)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // ---------- access & first run ----------

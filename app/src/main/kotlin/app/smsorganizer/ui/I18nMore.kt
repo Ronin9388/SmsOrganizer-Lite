@@ -2,6 +2,7 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "Searching all lists, including Junk and Archive." to "جستجو در همه فهرست‌ها، از جمله هرزنامه و بایگانی.",
     "Send with" to "ارسال با",
     "Choose SIM" to "انتخاب سیم‌کارت",
     "Add to contact list" to "افزودن به فهرست مخاطبان",

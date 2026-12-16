@@ -205,7 +205,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                         }
                     }
                 }
-                val hint = when (sel) {
+                val hint = if (query.isNotBlank()) "Searching all lists, including Junk and Archive." else when (sel) {
                     TabKey.New -> "All unread messages. Long-press a tab to select all, pin all and more."
                     TabKey.Junk -> "Junk: handled automatically. Swipe or select to rescue or delete."
                     TabKey.Archive -> "Archived messages. Swipe right to restore."
