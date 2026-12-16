@@ -210,7 +210,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val messages: StateFlow<List<MessageEntity>> = combine(selected, listLimit, query.debounce(120)) { k, n, q -> Triple(k, n, q) }.flatMapLatest { (key, n, q) ->
         if (q.isBlank()) flowFor(key, n)
         else combine(dao.observeSearchPool(SEARCH_POOL), people, app.contacts.names) { all, ppl, names ->
-            val personCores = ppl.filter { it.name.contains(q, true) }.flatMap { p -> p.numbers.map { Senders.core(it) } }.toSet()
+            val personCores = ppl.filter { it.name.contains(q, true) }.flatMap { p -> p.numbers.lines().map { Senders.core(it.trim()) } }.toSet()
             // Masked (locked) messages never match a search, so search can't be used to probe hidden content.
             all.asSequence().filter { m ->
                 !isMasked(m) && (m.body.contains(q, true) || m.sender.contains(q, true) || m.senderCore in personCores ||
