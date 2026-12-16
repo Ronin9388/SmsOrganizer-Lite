@@ -227,6 +227,7 @@ fun PerfModeCard(vm: MainViewModel) {
             }
         }
         Text(s.perfMode.blurb, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+        Text("This also sets how many messages each list loads and how much sorting runs in the background.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         if (s.perfMode != dev.recommended) TextButton(onClick = { vm.setPerfMode(dev.recommended) }) { Text("Use the recommended mode (${dev.recommended.label})") }
     }
     if (warn) AlertDialog(

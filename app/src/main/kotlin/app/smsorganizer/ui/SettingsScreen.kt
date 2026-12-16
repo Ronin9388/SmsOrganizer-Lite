@@ -77,6 +77,7 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 Spacer(Modifier.height(12.dp))
                 Text("Text size: ${(s.fontScale * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                 Slider(value = s.fontScale, onValueChange = { v -> vm.update { copy(fontScale = (v * 20).roundToInt() / 20f) } }, valueRange = 0.8f..1.4f, steps = 11)
+                ToggleRow("Group messages by sender", "One row per sender with its latest message. Open it to see all of their messages. Off: every message is its own row, newest first.", s.listBySender) { on -> vm.update { copy(listBySender = on) } }
                 ToggleRow("Compact rows", "Smaller rows, more messages on screen", s.compactRows) { on -> vm.update { copy(compactRows = on) } }
                 ToggleRow("Show contact names", "Needs the Contacts permission", s.showContactNames) { on -> vm.update { copy(showContactNames = on) } }
                 ToggleRow("Contact photos", "Show a contact's photo instead of the list icon", s.showPhotos) { on -> vm.update { copy(showPhotos = on) } }
@@ -107,8 +108,6 @@ fun SettingsScreen(vm: MainViewModel, actions: Actions) {
                 }
                 OutlinedButton(onClick = { showThemeDialog = true }) { Text("Create theme") }
             }
-
-            if (query.isBlank() || searchMatches(query, "Performance", "AI mode", "Very lite", "Lite", "Normal", "Heavy", "Phone speed")) PerfModeCard(vm)
 
             Group("Messages & swipe", "Swipes, tapping, moving") {
                 Text("Swipe a message to the left", style = MaterialTheme.typography.labelLarge)

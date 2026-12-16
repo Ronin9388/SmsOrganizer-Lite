@@ -158,6 +158,7 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                             }
                         }
                         DropdownMenu(tabMenu == t, { tabMenu = null }, modifier = Modifier.widthIn(min = 180.dp, max = 300.dp)) {
+                            DropdownMenuItem(text = { Text(if (s.listBySender) "Show every message (by time)" else "Group by sender") }, onClick = { tabMenu = null; vm.update { copy(listBySender = !listBySender) } })
                             DropdownMenuItem(text = { Text("Select everything") }, onClick = { tabMenu = null; vm.selectAllIn(t) })
                             DropdownMenuItem(text = { Text("Pin all in this tab") }, onClick = { tabMenu = null; vm.pinAllIn(t, true) })
                             DropdownMenuItem(text = { Text("Unpin all in this tab") }, onClick = { tabMenu = null; vm.pinAllIn(t, false) })
@@ -216,8 +217,14 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                 if (messages.isEmpty()) {
                     Text(if (query.isBlank()) "Nothing here." else "No matches.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp))
                 } else {
+                    val grouped = s.listBySender && query.isBlank()
+                    val rows = remember(messages, grouped) {
+                        if (!grouped) messages.map { SenderRow(it, listOf(it.id), if (it.seen) 0 else 1) }
+                        else messages.groupBy { it.senderCore }.values.map { g -> SenderRow(g.first(), g.map { it.id }, g.count { !it.seen }) }
+                    }
                     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
-                        items(messages, key = { it.id }) { m ->
+                        items(rows, key = { it.rep.id }) { row ->
+                            val m = row.rep; val gids = row.ids; val many = grouped && gids.size > 1
                             val masked = m.locked && vm.pinSet && !unlocked
                             // Swipe actions: the Archive tab has fixed restore/delete swipes; everywhere else they come from Settings.
                             val right = if (inArchive) null else s.swipeRight
@@ -228,17 +235,18 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                                 enabledLeft = swipeOn && (inArchive || left != SwipeAction.NONE),
                                 rightIcon = if (inArchive) Icons.Outlined.Restore else swipeIcon(s.swipeRight),
                                 leftIcon = if (inArchive) Icons.Outlined.Delete else swipeIcon(s.swipeLeft),
-                                onRight = { if (inArchive) vm.restore(m) else vm.swipe(s.swipeRight, m, s.swipeRightList) },
-                                onLeft = { if (inArchive) vm.trash(m) else vm.swipe(s.swipeLeft, m, s.swipeLeftList) },
+                                onRight = { if (inArchive) { if (many) vm.restoreMany(gids) else vm.restore(m) } else if (many) vm.swipeGroup(s.swipeRight, m, gids, row.unread, s.swipeRightList) else vm.swipe(s.swipeRight, m, s.swipeRightList) },
+                                onLeft = { if (inArchive) { if (many) vm.requestDelete(gids) else vm.trash(m) } else if (many) vm.swipeGroup(s.swipeLeft, m, gids, row.unread, s.swipeLeftList) else vm.swipe(s.swipeLeft, m, s.swipeLeftList) },
                             ) {
                                 MessageRow(
                                     m, cats[m.categoryId], sel, masked,
                                     title = if (s.showContactNames) names[m.senderCore] ?: m.sender else m.sender,
                                     suggestedName = m.suggestedCategoryId?.let { cats[it]?.name },
                                     previewLines = previewLines, compact = s.compactRows, use24h = s.use24Hour,
-                                    selected = m.id in picked, selecting = selecting,
-                                    onOpen = { if (selecting) vm.toggleSelect(m.id) else if (masked) pinFor = m else vm.tap(m, sel) },
-                                    onLongPress = { if (masked) pinFor = m else if (selecting) vm.toggleSelect(m.id) else vm.startSelection(m.id) },
+                                    selected = gids.all { it in picked }, selecting = selecting,
+                                    groupCount = if (many) gids.size else 1, groupUnread = row.unread,
+                                    onOpen = { if (selecting) { if (many) vm.toggleSelectMany(gids) else vm.toggleSelect(m.id) } else if (masked) pinFor = m else if (many) vm.tapGroup(m, gids, sel) else vm.tap(m, sel) },
+                                    onLongPress = { if (masked) pinFor = m else if (many) { if (selecting) vm.toggleSelectMany(gids) else vm.startSelectionMany(gids) } else if (selecting) vm.toggleSelect(m.id) else vm.startSelection(m.id) },
                                     onCopy = { copySensitive(ctx, it, s.clipboardClearSec); vm.note.value = if (s.clipboardClearSec > 0) "Code copied. It clears from the clipboard in ${s.clipboardClearSec} seconds." else "Code copied." },
                                     onAllow = { vm.approve(m) }, onAcceptSuggestion = { vm.acceptSuggestion(m) },
                                     photo = if (s.showPhotos) photos[m.senderCore] else null,
@@ -339,3 +347,6 @@ private fun MoveDialog(vm: MainViewModel, defaultOnlyThis: Boolean, canArchive: 
         },
     )
 }
+
+/** One row of the inbox: a single message, or (grouped by sender) the latest message plus every loaded id of that sender. */
+private data class SenderRow(val rep: MessageEntity, val ids: List<Long>, val unread: Int)

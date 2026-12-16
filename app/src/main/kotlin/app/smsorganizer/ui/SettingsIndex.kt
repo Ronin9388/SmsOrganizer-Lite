@@ -13,6 +13,8 @@ val SETTINGS_INDEX: Map<String, List<String>> = mapOf(
         "Auto",
         "Android",
         "iOS",
+        "Group messages by sender",
+        "One row per sender with its latest message. Open it to see all of their messages. Off: every message is its own row, newest first.",
         "Compact rows",
         "Smaller rows, more messages on screen",
         "Show contact names",

@@ -2,6 +2,11 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "Group messages by sender" to "گروه‌بندی پیام‌ها بر اساس فرستنده",
+    "One row per sender with its latest message. Open it to see all of their messages. Off: every message is its own row, newest first." to "برای هر فرستنده یک ردیف با آخرین پیامش. با باز کردن آن همه پیام‌هایش را می‌بینید. خاموش: هر پیام یک ردیف جدا، تازه‌ترین بالا.",
+    "Show every message (by time)" to "نمایش همه پیام‌ها (بر اساس زمان)",
+    "Group by sender" to "گروه‌بندی بر اساس فرستنده",
+    "This also sets how many messages each list loads and how much sorting runs in the background." to "این گزینه تعداد پیام‌های بارگذاری‌شده در هر فهرست و حجم مرتب‌سازی پس‌زمینه را هم تعیین می‌کند.",
     "Searching all lists, including Junk and Archive." to "جستجو در همه فهرست‌ها، از جمله هرزنامه و بایگانی.",
     "Send with" to "ارسال با",
     "Choose SIM" to "انتخاب سیم‌کارت",

@@ -181,7 +181,7 @@ fun Swatches(selected: Int, onPick: (Int) -> Unit) {
 fun MessageRow(
     m: MessageEntity, cat: Category?, tab: TabKey, masked: Boolean, title: String, suggestedName: String?,
     previewLines: Int, compact: Boolean, use24h: Boolean, selected: Boolean, selecting: Boolean,
-    onOpen: () -> Unit, onLongPress: () -> Unit, onCopy: (String) -> Unit, onAllow: () -> Unit, onAcceptSuggestion: () -> Unit, photo: String? = null,
+    onOpen: () -> Unit, onLongPress: () -> Unit, onCopy: (String) -> Unit, onAllow: () -> Unit, onAcceptSuggestion: () -> Unit, photo: String? = null, groupCount: Int = 1, groupUnread: Int = 0,
 ) {
     val tint = cat?.let { colorFor(it.colorIdx) } ?: MaterialTheme.colorScheme.primary
     val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background
@@ -218,7 +218,11 @@ fun MessageRow(
                 }
             }
         }
-        if (!m.seen) Box(Modifier.padding(start = 8.dp, top = 6.dp).size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+        if (groupCount > 1) {
+            if (groupUnread > 0) Box(Modifier.padding(start = 8.dp, top = 4.dp).defaultMinSize(minWidth = 20.dp, minHeight = 20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                Text(if (groupUnread > 99) "99+" else "$groupUnread", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp))
+            } else Text("$groupCount", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+        } else if (!m.seen) Box(Modifier.padding(start = 8.dp, top = 6.dp).size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
     }
 }
 

@@ -335,6 +335,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val n = if (id in selectedIds.value) selectedIds.value - id else selectedIds.value + id
         selectedIds.value = n; if (n.isEmpty()) selecting.value = false
     }
+    /** Grouped list: a tap on a sender row selects or deselects all of that sender's loaded messages. */
+    fun toggleSelectMany(ids: List<Long>) {
+        val cur = selectedIds.value
+        val n = if (ids.all { it in cur }) cur - ids.toSet() else cur + ids
+        selectedIds.value = n; selecting.value = n.isNotEmpty()
+    }
+    fun startSelectionMany(ids: List<Long>) { selecting.value = true; selectedIds.value = ids.toSet() }
+    fun tapGroup(rep: MessageEntity, ids: List<Long>, tab: TabKey) {
+        if (isMasked(rep)) return
+        if (settings.value.markReadOnOpen) viewModelScope.launch { app.repo.setSeen(ids, true) }
+        tap(rep.copy(seen = true), tab)
+    }
+    fun restoreMany(ids: List<Long>) = viewModelScope.launch { app.repo.restore(ids); note.value = "Restored." }
+    /** Swipe on a sender row: the action applies to every loaded message of that sender. */
+    fun swipeGroup(a: SwipeAction, rep: MessageEntity, ids: List<Long>, unread: Int, listId: String) {
+        val r = app.repo
+        when (a) {
+            SwipeAction.NONE -> {}
+            SwipeAction.ARCHIVE -> viewModelScope.launch { r.archive(ids); note.value = "Archived." }
+            SwipeAction.DELETE -> requestDelete(ids)
+            SwipeAction.TOGGLE_READ -> viewModelScope.launch { r.setSeen(ids, unread > 0) }
+            SwipeAction.PIN -> viewModelScope.launch { r.setPinned(ids, !rep.pinned) }
+            SwipeAction.JUNK -> viewModelScope.launch { r.junkCategoryId()?.let { r.moveMessages(ids, it, settings.value.moveWholeSender); note.value = "Sent to Junk." } }
+            SwipeAction.OTP -> viewModelScope.launch { r.moveMessages(ids, Cats.OTP, wholeSender = false); note.value = "Added to OTPs." }
+            SwipeAction.MOVE_TO_LIST -> if (listId.isNotBlank() && catMap.value.containsKey(listId)) viewModelScope.launch { r.moveMessages(ids, listId, settings.value.moveWholeSender); note.value = "Moved." } else note.value = "Pick the list for this swipe in Settings."
+        }
+    }
     fun selectAll() { selecting.value = true; selectedIds.value = messages.value.map { it.id }.toSet() }
     fun enterSelectMode() { selecting.value = true }
 
