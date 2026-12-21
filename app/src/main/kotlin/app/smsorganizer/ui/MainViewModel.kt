@@ -392,6 +392,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** "Move conversation to…": every message from the same sender number moves, whatever the "whole sender" setting says. */
     fun bulkMoveConversation(listId: String, always: Boolean = false) =
         bulk("# moved.") { app.repo.moveMessages(it, listId, wholeSender = true, always = always) }
+    /** Pop-up mode of one list: ON, PRIORITY or OFF. */
+    fun setNotifyMode(listId: String, mode: String) = update { copy(notifyModes = notifyModes.filterNot { it.startsWith("$listId|") }.toSet() + "$listId|$mode") }
     fun toggleMute(core: String) = update { copy(mutedSenders = if (core in mutedSenders) mutedSenders - core else mutedSenders + core) }
     fun bulkMoveTo(listId: String, onlyThis: Boolean = false, always: Boolean = false) =
         bulk("# moved.") { app.repo.moveMessages(it, listId, wholeSender = !onlyThis && settings.value.moveWholeSender, always = always) }

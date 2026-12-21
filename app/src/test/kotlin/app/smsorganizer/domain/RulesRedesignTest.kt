@@ -23,6 +23,16 @@ class RulesRedesignTest {
         memoryCategoryId = memory, learned = learned?.let { l -> { l } }, ai = ai?.let { a -> { a } },
     )
 
+    // A sender you sorted by hand stays in that list even when a general text rule matches a later message.
+    @Test fun sortedSenderBeatsTextRule() {
+        val cr = ContentRule(1, null, "Sale words", keywords = listOf("sale"), action = RuleAction.JUNK, categoryId = "promo", priority = 60)
+        val rs = rules(cr = listOf(cr))
+        val r = ClassificationController.classify(ctx(rs, "+989121110000", "Big sale today", memory = "personal"))
+        assertEquals("personal", r.categoryId); assertEquals(ClassificationSource.MEMORY, r.source)
+        val other = ClassificationController.classify(ctx(rs, "+989125550000", "Big sale today"))
+        assertEquals("promo", other.categoryId)
+    }
+
     // 1 & 2: 500 numbers are ONE group, and matching stays fast.
     @Test fun fiveHundredNumbersOneGroup() {
         val g = NumberGroup(1, "Spam", action = RuleAction.JUNK, categoryId = "promo")

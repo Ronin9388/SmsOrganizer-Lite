@@ -67,6 +67,15 @@ object ClassificationController {
             return ClassificationResult(RuleAction.REVIEW, fallback, ClassificationSource.CONFLICT, 0f, resolved.conflict + ". It waits for your decision.",
                 true, false, flags.labels, flags.allow, flags.keep, null, null, true)
         }
+        // Where you put this sender is your own decision: a general text rule or a built-in rule must not pull its later
+        // messages into another list. Rules written for the sender itself (number groups, sender-based rules) still win.
+        val dec = resolved.deciding
+        if (dec != null && valid(c.memoryCategoryId) && !dec.senderBased && !c.isPerson &&
+            (dec.source == HitSource.CONTENT_RULE || dec.source == HitSource.LEGACY) &&
+            (resolved.action == RuleAction.MOVE_TO_CATEGORY || resolved.action == RuleAction.JUNK || resolved.action == RuleAction.BLOCK)) {
+            return withFlags(c, RuleAction.MOVE_TO_CATEGORY, c.memoryCategoryId!!, ClassificationSource.MEMORY, 0.95f,
+                "Earlier you sorted this sender into this list. That is kept over the text rule “${dec.name}”.", flags, null, suggestRule = false)
+        }
         resolved.deciding?.let { h ->
             val src = when (h.source) {
                 HitSource.NUMBER_GROUP -> ClassificationSource.NUMBER_GROUP

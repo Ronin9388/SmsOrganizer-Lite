@@ -27,7 +27,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 when (intent.action) {
-                    ACTION_DELETE -> app.repo.deleteToJunk(id)
+                    ACTION_DELETE -> app.repo.deleteForever(listOf(id))
                     ACTION_READ -> app.repo.markRead(id)
                     ACTION_JUNK_SENDER -> app.repo.junkSender(id).forEach { nm?.cancel(it.toInt()) }
                     ACTION_REPLY -> {

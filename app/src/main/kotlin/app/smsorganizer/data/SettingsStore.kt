@@ -71,6 +71,8 @@ data class AppSettings(
     val tabLocked: Set<String> = emptySet(),
     /** Sender cores whose notifications you switched off from the conversation menu. */
     val mutedSenders: Set<String> = emptySet(),
+    /** Per-list pop-up setting, stored as "listId|MODE" with MODE = ON, PRIORITY or OFF. A list without an entry keeps its own Silence setting. */
+    val notifyModes: Set<String> = emptySet(),
     // ---- rules redesign ----
     val classificationMode: ClassificationMode = ClassificationMode.BALANCED,
     val confAutoAt: Float = 0.90f,
@@ -109,6 +111,9 @@ data class AppSettings(
     val defaultsVersion: Int = 0,
 )
 
+/** The pop-up mode you chose for a list ("ON", "PRIORITY" or "OFF"), or null when you never chose one. */
+fun AppSettings.notifyMode(listId: String): String? = notifyModes.firstOrNull { it.startsWith("$listId|") }?.substringAfter('|')
+
 private val Context.store by preferencesDataStore("settings")
 
 class SettingsStore(private val ctx: Context) {
@@ -136,7 +141,7 @@ class SettingsStore(private val ctx: Context) {
         val memory = booleanPreferencesKey("sender_memory"); val confirmDel = booleanPreferencesKey("confirm_delete")
         val trashDays = intPreferencesKey("trash_days")
         val tabAuto = booleanPreferencesKey("tab_auto_move")
-        val tabLock = stringSetPreferencesKey("tab_locked")
+        val tabLock = stringSetPreferencesKey("tab_locked"); val notifyModes = stringSetPreferencesKey("notify_modes")
         val muted = stringSetPreferencesKey("muted_senders")
         val clsMode = stringPreferencesKey("cls_mode"); val confAuto = floatPreferencesKey("conf_auto"); val confRev = floatPreferencesKey("conf_review")
         val confMid = booleanPreferencesKey("conf_mid"); val watchKnown = booleanPreferencesKey("watch_known"); val keepEx = booleanPreferencesKey("keep_examples")
@@ -189,7 +194,7 @@ class SettingsStore(private val ctx: Context) {
             tapOpensConversation = p[K.tapOpen] ?: d.tapOpensConversation, markReadOnOpen = p[K.readOnOpen] ?: d.markReadOnOpen,
             moveWholeSender = p[K.wholeSender] ?: d.moveWholeSender, rejectToJunk = p[K.rejectJunk] ?: d.rejectToJunk,
             senderMemory = p[K.memory] ?: d.senderMemory, confirmDelete = p[K.confirmDel] ?: d.confirmDelete, trashDays = p[K.trashDays] ?: d.trashDays,
-            tabAutoMove = p[K.tabAuto] ?: d.tabAutoMove, tabLocked = p[K.tabLock] ?: emptySet(), mutedSenders = p[K.muted] ?: emptySet(),
+            tabAutoMove = p[K.tabAuto] ?: d.tabAutoMove, tabLocked = p[K.tabLock] ?: emptySet(), mutedSenders = p[K.muted] ?: emptySet(), notifyModes = p[K.notifyModes] ?: emptySet(),
             classificationMode = p.enumOf(K.clsMode, d.classificationMode), confAutoAt = p[K.confAuto] ?: d.confAutoAt, confReviewAt = p[K.confRev] ?: d.confReviewAt,
             confMidAuto = p[K.confMid] ?: d.confMidAuto, watchKnownSenders = p[K.watchKnown] ?: d.watchKnownSenders, keepExamples = p[K.keepEx] ?: d.keepExamples,
             rulesMigrated = p[K.rulesMig] ?: d.rulesMigrated,
@@ -221,7 +226,7 @@ class SettingsStore(private val ctx: Context) {
         p[K.swL] = s.swipeLeft.name; p[K.swR] = s.swipeRight.name; p[K.swLL] = s.swipeLeftList; p[K.swRL] = s.swipeRightList
         p[K.tapOpen] = s.tapOpensConversation; p[K.readOnOpen] = s.markReadOnOpen; p[K.wholeSender] = s.moveWholeSender
         p[K.rejectJunk] = s.rejectToJunk; p[K.memory] = s.senderMemory; p[K.confirmDel] = s.confirmDelete; p[K.trashDays] = s.trashDays
-        p[K.tabAuto] = s.tabAutoMove; p[K.tabLock] = s.tabLocked; p[K.muted] = s.mutedSenders
+        p[K.tabAuto] = s.tabAutoMove; p[K.tabLock] = s.tabLocked; p[K.muted] = s.mutedSenders; p[K.notifyModes] = s.notifyModes
         p[K.clsMode] = s.classificationMode.name; p[K.confAuto] = s.confAutoAt; p[K.confRev] = s.confReviewAt; p[K.confMid] = s.confMidAuto
         p[K.watchKnown] = s.watchKnownSenders; p[K.keepEx] = s.keepExamples; p[K.rulesMig] = s.rulesMigrated
         p[K.preview] = s.previewLines; p[K.names] = s.showContactNames; p[K.compact] = s.compactRows; p[K.bySender] = s.listBySender; p[K.font] = s.fontScale; p[K.h24] = s.use24Hour

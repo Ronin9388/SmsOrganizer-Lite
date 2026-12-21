@@ -164,6 +164,10 @@ fun InboxScreen(vm: MainViewModel, actions: Actions) {
                             DropdownMenuItem(text = { Text("Unpin all in this tab") }, onClick = { tabMenu = null; vm.pinAllIn(t, false) })
                             DropdownMenuItem(text = { Text("Mark all read") }, onClick = { tabMenu = null; vm.markAllReadIn(t) })
                             if (t is TabKey.Cat) {
+                                val nm = s.notifyMode(t.id) ?: if (cats[t.id]?.actions?.contains(app.smsorganizer.domain.CatAction.SILENCE) == true) "OFF" else "ON"
+                                DropdownMenuItem(text = { Text(when (nm) { "OFF" -> "Pop-ups: Off (tap to change)"; "PRIORITY" -> "Pop-ups: Priority (tap to change)"; else -> "Pop-ups: Normal (tap to change)" }) }, onClick = {
+                                    tabMenu = null; vm.setNotifyMode(t.id, when (nm) { "ON" -> "PRIORITY"; "PRIORITY" -> "OFF"; else -> "ON" })
+                                })
                                 val locked = t.id in s.tabLocked
                                 DropdownMenuItem(text = { Text(if (locked) "Unlock tab position" else "Lock tab position") }, onClick = {
                                     tabMenu = null; vm.update { copy(tabLocked = if (locked) tabLocked - t.id else tabLocked + t.id) }

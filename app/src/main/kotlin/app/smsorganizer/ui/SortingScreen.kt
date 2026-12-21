@@ -108,7 +108,13 @@ private fun CategoryEditor(initial: Category, pinSet: Boolean, vm: MainViewModel
                 ToggleRow("Send to Junk log", "Hidden from main tabs, always inspectable", CatAction.LOG in c.actions) { toggle(CatAction.LOG, it) }
                 ToggleRow("Archive instead", "Same log, lower prominence", CatAction.ARCHIVE in c.actions) { toggle(CatAction.ARCHIVE, it) }
                 ToggleRow("Mark as read", null, CatAction.MARK_READ in c.actions) { toggle(CatAction.MARK_READ, it) }
-                ToggleRow("Silence notifications", null, CatAction.SILENCE in c.actions) { toggle(CatAction.SILENCE, it) }
+                if (!isNew) {
+                    val st by vm.settings.collectAsStateWithLifecycle()
+                    val cur = st.notifyMode(c.id) ?: if (CatAction.SILENCE in c.actions) "OFF" else "ON"
+                    Text("Pop-up notifications for this list", style = MaterialTheme.typography.labelLarge)
+                    Seg(listOf("ON" to "Normal", "PRIORITY" to "Priority", "OFF" to "Off"), cur) { vm.setNotifyMode(c.id, it) }
+                    Text("Priority pops up on screen with sound. Off never notifies for this list.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else ToggleRow("Silence notifications", null, CatAction.SILENCE in c.actions) { toggle(CatAction.SILENCE, it) }
                 ToggleRow("Show unseen in the New tab", null, c.showInNew) { c = c.copy(showInNew = it) }
                 ToggleRow("Pass Strict Sender Control", "Unknown senders still reach the main inbox", c.exemptStrict) { c = c.copy(exemptStrict = it) }
                 ToggleRow("Lock with PIN", if (pinSet) "Messages are masked until you unlock" else "Set a PIN in Settings first", c.locked, enabled = pinSet || c.locked) { c = c.copy(locked = it) }

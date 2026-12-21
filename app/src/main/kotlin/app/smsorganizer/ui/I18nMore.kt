@@ -2,6 +2,13 @@ package app.smsorganizer.ui
 
 /** Extra Persian strings and patterns (kept apart from I18n.kt so both stay readable). */
 internal val faMore: Map<String, String> = mapOf(
+    "Pop-up notifications for this list" to "اعلان‌های این فهرست",
+    "Normal" to "عادی",
+    "Priority" to "اولویت‌دار",
+    "Priority pops up on screen with sound. Off never notifies for this list." to "اولویت‌دار با صدا روی صفحه ظاهر می‌شود. خاموش هرگز برای این فهرست اعلان نمی‌دهد.",
+    "Pop-ups: Off (tap to change)" to "اعلان‌ها: خاموش (برای تغییر لمس کنید)",
+    "Pop-ups: Priority (tap to change)" to "اعلان‌ها: اولویت‌دار (برای تغییر لمس کنید)",
+    "Pop-ups: Normal (tap to change)" to "اعلان‌ها: عادی (برای تغییر لمس کنید)",
     "Group messages by sender" to "گروه‌بندی پیام‌ها بر اساس فرستنده",
     "One row per sender with its latest message. Open it to see all of their messages. Off: every message is its own row, newest first." to "برای هر فرستنده یک ردیف با آخرین پیامش. با باز کردن آن همه پیام‌هایش را می‌بینید. خاموش: هر پیام یک ردیف جدا، تازه‌ترین بالا.",
     "Show every message (by time)" to "نمایش همه پیام‌ها (بر اساس زمان)",
