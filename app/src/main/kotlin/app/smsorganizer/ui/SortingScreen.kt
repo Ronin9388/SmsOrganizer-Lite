@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.smsorganizer.data.notifyMode
 import app.smsorganizer.data.Look
 import app.smsorganizer.data.RuleEntity
 import app.smsorganizer.data.toDomain

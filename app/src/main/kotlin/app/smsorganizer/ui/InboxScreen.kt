@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.smsorganizer.domain.Cats
+import app.smsorganizer.data.notifyMode
 import app.smsorganizer.data.Look
 import app.smsorganizer.data.MessageEntity
 import app.smsorganizer.domain.Section

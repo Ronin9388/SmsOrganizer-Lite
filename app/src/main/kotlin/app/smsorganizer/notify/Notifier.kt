@@ -14,6 +14,7 @@ import app.smsorganizer.domain.SenderKind
 import app.smsorganizer.domain.Senders
 import app.smsorganizer.App
 import app.smsorganizer.R
+import app.smsorganizer.data.notifyMode
 import app.smsorganizer.data.AppSettings
 import app.smsorganizer.data.MessageEntity
 import app.smsorganizer.ui.MainActivity
